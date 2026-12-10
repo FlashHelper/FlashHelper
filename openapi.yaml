@@ -1,0 +1,1508 @@
+openapi: 3.0.3
+info:
+  title: FlashHelper MVP API
+  version: 0.1.0
+  description: 'API contract for the FlashHelper Go backend and React Native app.
+
+
+    Scope: HCMUT sign-in, profiles, request discovery/creation/acceptance, progress, text chat, in-app notifications,
+    points, and basic reporting.
+
+
+    Authentication: email OTP sign-in. Real names are self-reported, and the verification badge confirms HCMUT
+    email access only.
+
+
+    Conventions: snake_case JSON, positive integer IDs, and RFC3339 UTC timestamps. Bearer JWT authentication
+    applies to every endpoint except the two OTP endpoints. An account can both request and provide help without
+    separate roles.
+
+
+    Lifecycle: open -> in_progress -> awaiting_confirmation -> completed. The requester can also confirm completion
+    directly from in_progress. Helper withdrawal reopens a request if its acceptance deadline has not passed.
+    An unclaimed open request expires after 30 minutes. Requesters can cancel before completion. There are no
+    server-side draft, application, arrived, or disputed states.
+
+
+    Points: the server deducts/holds 10 points on submission, credits 10 points to the helper after requester
+    confirmation, and refunds 10 points on cancellation/expiry. State and point changes must be atomic, without
+    duplicate refunds or credits on repeated calls. The backend must check open-request expiry when reading/accepting
+    requests and run a simple scheduled job to refund expired requests even when no HTTP requests arrive.
+
+
+    Privacy: only approximate locations are returned before acceptance. Exact meeting details are available only
+    to the requester and the currently assigned helper. PublicUser never exposes email. Hidden values must be
+    omitted from JSON rather than merely hidden by the UI.
+
+
+    The MVP uses REST/polling. WebSocket, continuous GPS tracking, background push, image uploads, and admin
+    CRUD are outside this contract. The landing page is static and does not need a separate API.'
+servers:
+- url: http://localhost:8080/api/v1
+  description: Local development server.
+security:
+- BearerAuth: []
+tags:
+- name: Authentication
+  description: HCMUT email sign-in.
+- name: Profile
+  description: Profiles, settings, and a minimal contacts list.
+- name: Locations
+  description: Campus location selection.
+- name: Requests
+  description: Discover and manage help requests.
+- name: Chat
+  description: Request-scoped text messages.
+- name: Notifications
+  description: In-app notifications.
+- name: Points
+  description: Point balance and transaction history.
+- name: Reports
+  description: Basic issue reporting.
+paths:
+  /auth/request-otp:
+    post:
+      tags:
+      - Authentication
+      summary: Send an OTP to an HCMUT email address
+      operationId: requestOtp
+      description: The six-digit OTP is single-use and expires after five minutes. Resending uses the same endpoint
+        and invalidates the previous code. Rate-limit sends and verification attempts.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OtpRequest'
+      responses:
+        '202':
+          description: Send an OTP to an HCMUT email address
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OtpSent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /auth/verify-otp:
+    post:
+      tags:
+      - Authentication
+      summary: Verify the OTP and sign in
+      operationId: verifyOtp
+      description: Return 401 for an invalid or expired OTP. Create an account if the email does not exist. Award
+        50 welcome points only on initial account creation. A completed profile is required before creating or accepting
+        help requests. The backend validates the email domain and never accepts is_verified from the client. The
+        MVP uses an access token; users sign in again when it expires.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OtpVerification'
+      responses:
+        '200':
+          description: Verify the OTP and sign in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /me:
+    get:
+      tags:
+      - Profile
+      summary: Get my profile and settings
+      operationId: getMe
+      responses:
+        '200':
+          description: Get my profile and settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    patch:
+      tags:
+      - Profile
+      summary: Complete or update my profile, settings, and approximate location
+      operationId: updateMe
+      description: Use the same endpoint for initial profile setup and subsequent edits. Update location only when
+        the user enables Available to help and consents to sharing; background GPS is not required. Disabling sharing
+        or availability clears approximate_location on the server. OS location and notification permissions are
+        requested on the device.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMe'
+      responses:
+        '200':
+          description: Complete or update my profile, settings, and approximate location
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /me/contacts:
+    get:
+      tags:
+      - Profile
+      summary: List contacts connected through help requests
+      operationId: listContacts
+      description: Return a deduplicated list of people who have been my requester/helper after a request was accepted.
+        Return PublicUser only; do not create private chat outside a request.
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: List contacts connected through help requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /locations:
+    get:
+      tags:
+      - Locations
+      summary: Find campus locations
+      operationId: listLocations
+      description: Use a small seeded catalog for the two campuses; no location CRUD or separate geocoding service
+        is required. Map pins, suggested distances, and map rendering are handled by the client.
+      parameters:
+      - name: campus
+        in: query
+        required: true
+        description: Selected campus.
+        schema:
+          type: string
+          enum:
+          - ly_thuong_kiet
+          - di_an
+          example: ly_thuong_kiet
+      - name: q
+        in: query
+        required: false
+        description: Search by building or place name; omit to list the selected campus catalog.
+        schema:
+          type: string
+          maxLength: 150
+      responses:
+        '200':
+          description: Find campus locations
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Location'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /requests:
+    get:
+      tags:
+      - Requests
+      summary: List nearby requests, my requests, or request history
+      operationId: listRequests
+      description: nearby uses a fixed 300m radius, sorts nearest first, and excludes expired requests. requested/helped
+        sort newest first and serve both active lists and history; the UI groups by month. If GPS permission is denied,
+        the client uses the center of a selected campus location and clearly labels that search reference point.
+        Never return exact locations to nonparticipants; helpers who withdrew also lose access to private location
+        data.
+      parameters:
+      - name: scope
+        in: query
+        required: false
+        description: 'nearby: other users'' open requests; requested: requests I created; helped: requests where
+          I am currently assigned or remained the helper when the request closed. Requests I withdrew from are no
+          longer included in helped.'
+        schema:
+          type: string
+          enum:
+          - nearby
+          - requested
+          - helped
+          default: nearby
+      - name: campus
+        in: query
+        required: false
+        description: Required for nearby; optionally filters the other two scopes.
+        schema:
+          type: string
+          enum:
+          - ly_thuong_kiet
+          - di_an
+          example: ly_thuong_kiet
+      - name: category
+        in: query
+        required: false
+        description: All/Borrow items/Directions/Small tasks filter; omit this parameter for All.
+        schema:
+          type: string
+          enum:
+          - borrow_item
+          - directions
+          - small_task
+          example: borrow_item
+      - name: status
+        in: query
+        required: false
+        description: If omitted, nearby returns open requests only; requested/helped return all statuses.
+        schema:
+          type: string
+          enum:
+          - open
+          - in_progress
+          - awaiting_confirmation
+          - completed
+          - cancelled
+          - expired
+      - name: latitude
+        in: query
+        required: false
+        description: Required together with longitude for nearby; optional as a pair for the other scopes.
+        schema:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+          example: 10.772
+      - name: longitude
+        in: query
+        required: false
+        description: Longitude paired with latitude.
+        schema:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+          example: 106.658
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: List nearby requests, my requests, or request history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequestList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+      - Requests
+      summary: Submit a help request
+      operationId: createRequest
+      description: Requires a completed profile. In one transaction, verify a balance of at least 10, deduct/hold
+        10 points, record the point transaction, and create an open request with a 30-minute acceptance deadline.
+        Create nearby-request notifications for other helpers who are available, have notifications enabled, are
+        on the same campus, and have an approximate location within 300m updated within the last 15 minutes. Record
+        notified_helper_count. These constants are controlled by the server. Do not accept requester_id, status,
+        or reward_points from the client.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRequest'
+      responses:
+        '201':
+          description: Submit a help request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /requests/{request_id}:
+    get:
+      tags:
+      - Requests
+      summary: Get request details and progress
+      operationId: getRequest
+      description: Signed-in students can view other users' unexpired open requests with approximate locations.
+        After acceptance/closure, only the requester or assigned helper can view the request and private location
+        data. Render progress using the response timestamps; no separate timeline or movement-tracking API is required.
+        The waiting screen uses expires_at and notified_helper_count to display remaining time and the number of
+        notified helpers.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Get request details and progress
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /requests/{request_id}/accept:
+    post:
+      tags:
+      - Requests
+      summary: Accept a request directly
+      operationId: acceptRequest
+      description: Only a student with a completed profile who is not the requester can accept an unexpired open
+        request. Atomically assign a single helper and change status to in_progress; return 409 if another helper
+        accepted first. Record accepted_at and unlock private meeting details and chat for the two participants.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Accept a request directly
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /requests/{request_id}/withdraw:
+    post:
+      tags:
+      - Requests
+      summary: Withdraw from helping
+      operationId: withdrawFromRequest
+      description: Only the current helper can withdraw while the request is in_progress. Remove the helper, clear
+        accepted_at, and reopen the request if expires_at has not passed. Otherwise, mark it expired and refund
+        the requester 10 points exactly once. If reopened, keep the existing 10-point hold. Do not automatically
+        send another round of nearby-request notifications. The former helper immediately loses access to private
+        meeting details and chat.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '204':
+          description: Withdraw from helping
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /requests/{request_id}/mark-done:
+    post:
+      tags:
+      - Requests
+      summary: Helper marks the help as done
+      operationId: markRequestDone
+      description: Only the current helper of an in_progress request can do this. Change status to awaiting_confirmation,
+        record helper_done_at, and notify the requester. Do not credit points yet.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Helper marks the help as done
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /requests/{request_id}/complete:
+    post:
+      tags:
+      - Requests
+      summary: Requester confirms completion
+      operationId: completeRequest
+      description: Only the requester can confirm an in_progress or awaiting_confirmation request. In one transaction,
+        set completed, record completed_at/closed_at, and credit the helper 10 points exactly once. Do not deduct
+        more points from the requester. Repeating this call after completion returns the same result without crediting
+        points again.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Requester confirms completion
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /requests/{request_id}/cancel:
+    post:
+      tags:
+      - Requests
+      summary: Requester cancels a request
+      operationId: cancelRequest
+      description: Only the requester can cancel an open, in_progress, or awaiting_confirmation request. The client
+        reminds them to notify an assigned helper through chat first. Set cancelled, record closed_at, and refund
+        10 points exactly once without crediting the helper. Repeating this call after cancellation returns the same
+        result. Return 409 for completed/expired requests.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Requester cancels a request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /requests/{request_id}/messages:
+    get:
+      tags:
+      - Chat
+      summary: List messages for a request
+      operationId: listMessages
+      description: Only the requester and the current helper, or the helper retained on a closed request, can read
+        messages. Return 403 if no helper has been assigned. Helpers who withdrew lose read access. Sort newest
+        first; the client reverses the order for chat rendering. Polling is sufficient while the screen is open.
+        total counts all messages the caller can access, independently of the page. When the helper changes, the
+        new helper only sees messages from the latest accepted_at onward; the requester can still see all messages.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: List messages for a request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageList'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+      - Chat
+      summary: Send a text message
+      operationId: sendMessage
+      description: Only the requester and current helper can send messages, and only while status is in_progress
+        or awaiting_confirmation. Chat becomes read-only after closure. The server derives the sender from the JWT
+        and creates a new-message notification for the other participant if their notifications are enabled. Only
+        text messages are supported.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendMessage'
+      responses:
+        '201':
+          description: Send a text message
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /requests/{request_id}/reports:
+    post:
+      tags:
+      - Reports
+      summary: Report an issue with a request
+      operationId: reportRequest
+      description: Only the requester or assigned helper can report an issue, including after closure. Record the
+        reason for the project team to review; do not automatically change request status, refund points, or start
+        a dispute workflow. Report-management APIs are outside this contract.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportInput'
+      responses:
+        '201':
+          description: Report an issue with a request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /notifications:
+    get:
+      tags:
+      - Notifications
+      summary: List my notifications
+      operationId: listNotifications
+      description: Sort newest first; the UI groups Today/Earlier using created_at. unread_count covers all of the
+        current user's notifications, not just the current page. The MVP uses in-app notifications and polling;
+        background push and device registration are not specified. notifications_enabled controls creation of new
+        notifications without deleting existing history.
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: List my notifications
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /notifications/read:
+    patch:
+      tags:
+      - Notifications
+      summary: Mark notifications as read
+      operationId: markNotificationsRead
+      description: Send the IDs of notifications to mark as read. The Mark as read button uses this endpoint for
+        the displayed notifications. Every ID must belong to the current user; if any ID does not, return 403 without
+        changing any item.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarkNotificationsRead'
+      responses:
+        '204':
+          description: Mark notifications as read
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /me/points:
+    get:
+      tags:
+      - Points
+      summary: Get point balance, statistics, and transaction history
+      operationId: getPointsWallet
+      description: One endpoint serves the wallet and View all history. limit/offset apply only to transactions,
+        sorted newest first; balance and statistics always cover all records. The server records transactions when
+        requests are created, points are refunded, or completion is confirmed. There are no top-up, reward-redemption,
+        or manual point-adjustment APIs. Award 50 welcome points only once when an account is created.
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Get point balance, statistics, and transaction history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PointsWallet'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    RequestId:
+      name: request_id
+      in: path
+      required: true
+      description: Request ID.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+        example: 1
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Number of items per page.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Offset:
+      name: offset
+      in: query
+      required: false
+      description: Number of items to skip before the current page.
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+  responses:
+    BadRequest:
+      description: Invalid input or missing required information.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Not signed in, or the JWT is invalid or expired.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: The caller is not a participant or is not allowed to perform this action.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: The requested resource was not found.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: The current state does not allow this action, another helper has already accepted, or the point
+        balance is insufficient.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TooManyRequests:
+      description: Too many OTP sends or verification attempts; try again later.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ServerError:
+      description: Internal server error.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Error:
+      type: object
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+          example: INVALID_INPUT
+        message:
+          type: string
+          example: Please check the information you entered.
+    Point:
+      type: object
+      required:
+      - latitude
+      - longitude
+      properties:
+        latitude:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+          example: 10.772
+        longitude:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+          example: 106.658
+    Campus:
+      type: string
+      enum:
+      - ly_thuong_kiet
+      - di_an
+      example: ly_thuong_kiet
+    Category:
+      type: string
+      enum:
+      - borrow_item
+      - directions
+      - small_task
+      example: borrow_item
+    RequestStatus:
+      type: string
+      enum:
+      - open
+      - in_progress
+      - awaiting_confirmation
+      - completed
+      - cancelled
+      - expired
+    PublicUser:
+      type: object
+      required:
+      - id
+      - display_name
+      - is_verified
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1
+        display_name:
+          type: string
+          example: Orange Cat
+          description: Name resolved according to the user's identity display preference.
+        is_verified:
+          type: boolean
+          example: true
+          description: Determined by the backend from HCMUT sign-in.
+      description: Information visible to other users; excludes email and any real name the user has not chosen
+        to display.
+    Me:
+      type: object
+      required:
+      - id
+      - email
+      - nickname
+      - real_name
+      - display_name
+      - display_identity
+      - home_campus
+      - is_verified
+      - profile_completed
+      - share_approximate_location
+      - notifications_enabled
+      - available_to_help
+      - approximate_location
+      - location_updated_at
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1
+        email:
+          type: string
+          format: email
+          example: student@hcmut.edu.vn
+        nickname:
+          type: string
+          nullable: true
+          example: Green Panda
+        real_name:
+          type: string
+          nullable: true
+          example: Nguyen Van A
+          description: Available only in the owner's profile. With OTP, this name is self-reported; the badge verifies
+            HCMUT email access only.
+        display_name:
+          type: string
+          example: Green Panda
+        display_identity:
+          type: string
+          enum:
+          - nickname
+          - real_name
+        home_campus:
+          type: string
+          enum:
+          - ly_thuong_kiet
+          - di_an
+          example: ly_thuong_kiet
+          nullable: true
+        is_verified:
+          type: boolean
+          example: true
+        profile_completed:
+          type: boolean
+          example: true
+          description: A nickname and home campus are set; real_name is required when real-name display is selected.
+        share_approximate_location:
+          type: boolean
+          example: true
+        notifications_enabled:
+          type: boolean
+          example: true
+        available_to_help:
+          type: boolean
+          example: false
+        approximate_location:
+          allOf:
+          - $ref: '#/components/schemas/Point'
+          nullable: true
+        location_updated_at:
+          type: string
+          format: date-time
+          nullable: true
+    UpdateMe:
+      type: object
+      properties:
+        nickname:
+          type: string
+          minLength: 1
+          maxLength: 50
+          example: Green Panda
+        real_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Self-reported name for OTP sign-in; only needed when real-name display is selected.
+        display_identity:
+          type: string
+          enum:
+          - nickname
+          - real_name
+        home_campus:
+          type: string
+          enum:
+          - ly_thuong_kiet
+          - di_an
+          example: ly_thuong_kiet
+        share_approximate_location:
+          type: boolean
+        notifications_enabled:
+          type: boolean
+        available_to_help:
+          type: boolean
+          description: Available to help toggle on the home screen.
+        approximate_location:
+          allOf:
+          - $ref: '#/components/schemas/Point'
+          nullable: true
+          description: Send only when the user consents to sharing and enables availability; use approximate coordinates.
+            Disabling sharing or availability causes the backend to clear this location.
+      minProperties: 1
+      description: Send only the fields to update. Return 400 if real-name display is selected without a name, or
+        if location is submitted without sharing consent.
+    OtpRequest:
+      type: object
+      required:
+      - email
+      properties:
+        email:
+          type: string
+          format: email
+          example: student@hcmut.edu.vn
+          description: Only the hcmut.edu.vn domain is accepted; treat email addresses case-insensitively.
+    OtpSent:
+      type: object
+      required:
+      - message
+      - expires_in
+      properties:
+        message:
+          type: string
+          example: A verification code has been sent to your HCMUT email address.
+        expires_in:
+          type: integer
+          example: 300
+          description: OTP validity period in seconds.
+    OtpVerification:
+      type: object
+      required:
+      - email
+      - otp
+      properties:
+        email:
+          type: string
+          format: email
+          example: student@hcmut.edu.vn
+        otp:
+          type: string
+          pattern: ^[0-9]{6}$
+          example: '123456'
+    AuthSession:
+      type: object
+      required:
+      - access_token
+      - token_type
+      - expires_in
+      - user
+      properties:
+        access_token:
+          type: string
+          description: 'JWT used in Authorization: Bearer <token>.'
+        token_type:
+          type: string
+          enum:
+          - Bearer
+        expires_in:
+          type: integer
+          minimum: 1
+          example: 86400
+        user:
+          $ref: '#/components/schemas/Me'
+    Location:
+      type: object
+      required:
+      - id
+      - campus
+      - name
+      - approximate_location
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1
+        campus:
+          type: string
+          enum:
+          - ly_thuong_kiet
+          - di_an
+          example: ly_thuong_kiet
+        name:
+          type: string
+          example: Building B4
+        approximate_location:
+          $ref: '#/components/schemas/Point'
+      description: Seeded campus place catalog for location search and selection.
+    RequestLocationInput:
+      type: object
+      required:
+      - campus
+      - approximate_label
+      - approximate_location
+      - meeting_details
+      properties:
+        campus:
+          type: string
+          enum:
+          - ly_thuong_kiet
+          - di_an
+          example: ly_thuong_kiet
+        approximate_label:
+          type: string
+          minLength: 1
+          maxLength: 150
+          example: Building B4
+          description: Public area label; must not include room numbers or private meeting instructions.
+        approximate_location:
+          $ref: '#/components/schemas/Point'
+        meeting_details:
+          type: string
+          minLength: 1
+          maxLength: 300
+          example: Room 302, lobby near the elevator.
+        meeting_coordinates:
+          $ref: '#/components/schemas/Point'
+      description: Derived from a selected place or campus map pin. meeting_coordinates is optional. The backend
+        checks that the point is within the campus; public coordinates must be approximate.
+    RequestLocation:
+      type: object
+      required:
+      - campus
+      - approximate_label
+      - approximate_location
+      properties:
+        campus:
+          type: string
+          enum:
+          - ly_thuong_kiet
+          - di_an
+          example: ly_thuong_kiet
+        approximate_label:
+          type: string
+          example: Building B4
+        approximate_location:
+          $ref: '#/components/schemas/Point'
+        meeting_details:
+          type: string
+          example: Room 302, lobby near the elevator.
+          description: Only included for the requester and assigned helper after acceptance; omitted from JSON for
+            everyone else.
+        meeting_coordinates:
+          $ref: '#/components/schemas/Point'
+      description: meeting_details and meeting_coordinates are private request data, returned only to the two participants
+        after acceptance. The requester can always view them.
+    CreateRequest:
+      type: object
+      required:
+      - title
+      - location
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 150
+          example: Borrow a Casio fx-580 calculator
+        description:
+          type: string
+          maxLength: 2000
+          example: I need to borrow a calculator for about an hour.
+        category:
+          type: string
+          enum:
+          - borrow_item
+          - directions
+          - small_task
+          example: borrow_item
+          default: small_task
+          description: Optional request category; defaults to small_task.
+        estimated_minutes:
+          type: integer
+          minimum: 1
+          default: 10
+          example: 10
+        location:
+          $ref: '#/components/schemas/RequestLocationInput'
+      description: Submit a published request directly. Input, preview, and edits before submission are handled
+        on the client. The server sets the reward to 10 points and the acceptance deadline to 30 minutes.
+    HelpRequest:
+      type: object
+      required:
+      - id
+      - title
+      - description
+      - category
+      - estimated_minutes
+      - status
+      - requester
+      - helper
+      - location
+      - reward_points
+      - created_at
+      - expires_at
+      - accepted_at
+      - helper_done_at
+      - completed_at
+      - closed_at
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1
+        title:
+          type: string
+          example: Borrow a Casio fx-580 calculator
+        description:
+          type: string
+          example: I need to borrow a calculator for about an hour.
+        category:
+          type: string
+          enum:
+          - borrow_item
+          - directions
+          - small_task
+          example: borrow_item
+        estimated_minutes:
+          type: integer
+          example: 10
+        status:
+          type: string
+          enum:
+          - open
+          - in_progress
+          - awaiting_confirmation
+          - completed
+          - cancelled
+          - expired
+        requester:
+          $ref: '#/components/schemas/PublicUser'
+        helper:
+          allOf:
+          - $ref: '#/components/schemas/PublicUser'
+          nullable: true
+        location:
+          $ref: '#/components/schemas/RequestLocation'
+        distance_m:
+          type: number
+          minimum: 0
+          example: 120
+          description: Approximate distance from the query coordinates to the public location; returned only when
+            the list GET includes latitude and longitude.
+        reward_points:
+          type: integer
+          enum:
+          - 10
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+          description: 'Acceptance deadline: created_at + 30 minutes. Automatic expiry applies only while no helper
+            is assigned.'
+        accepted_at:
+          type: string
+          format: date-time
+          nullable: true
+        helper_done_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        closed_at:
+          type: string
+          format: date-time
+          nullable: true
+        notified_helper_count:
+          type: integer
+          minimum: 0
+          description: Number of eligible helpers for whom notifications were created at submission. Returned only
+            to the requester; does not confirm push delivery to devices.
+    Message:
+      type: object
+      required:
+      - id
+      - request_id
+      - sender
+      - text
+      - created_at
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1
+        request_id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1
+        sender:
+          $ref: '#/components/schemas/PublicUser'
+        text:
+          type: string
+          example: I am in the Building B4 lobby.
+        created_at:
+          type: string
+          format: date-time
+    SendMessage:
+      type: object
+      required:
+      - text
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          example: I am in the Building B4 lobby.
+    Notification:
+      type: object
+      required:
+      - id
+      - type
+      - title
+      - body
+      - request_id
+      - read_at
+      - created_at
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1
+        type:
+          type: string
+          enum:
+          - nearby_request
+          - request_accepted
+          - new_message
+          - helper_done
+          - request_completed
+          - points_received
+          - request_cancelled
+          - helper_withdrew
+        title:
+          type: string
+          example: New request near you
+        body:
+          type: string
+          example: Borrow a Casio calculator · 120m away · +10 points
+        request_id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1
+        read_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+    MarkNotificationsRead:
+      type: object
+      required:
+      - ids
+      properties:
+        ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+            example: 1
+      description: Send IDs of the displayed unread notifications. Only the owner's notifications are updated; repeating
+        the call has no additional effect.
+    PointTransaction:
+      type: object
+      required:
+      - id
+      - request_id
+      - description
+      - amount
+      - type
+      - created_at
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1
+        request_id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1
+          nullable: true
+        description:
+          type: string
+          example: 'Helped: Borrow a USB-C charger'
+        amount:
+          type: integer
+          example: 10
+          description: 'Signed point amount: request creation -10, refund +10, completed help +10, and welcome bonus
+            +50.'
+        type:
+          type: string
+          enum:
+          - welcome_bonus
+          - request_created
+          - request_refunded
+          - help_completed
+        created_at:
+          type: string
+          format: date-time
+    ReportInput:
+      type: object
+      required:
+      - reason
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          example: The helper did not arrive at the meeting point.
+    Report:
+      type: object
+      required:
+      - id
+      - request_id
+      - reason
+      - created_at
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1
+        request_id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1
+        reason:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    RequestList:
+      type: object
+      required:
+      - items
+      - total
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/HelpRequest'
+        total:
+          type: integer
+          minimum: 0
+          example: 3
+    MessageList:
+      type: object
+      required:
+      - items
+      - total
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Message'
+        total:
+          type: integer
+          minimum: 0
+          example: 3
+    ContactList:
+      type: object
+      required:
+      - items
+      - total
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicUser'
+        total:
+          type: integer
+          minimum: 0
+          example: 3
+    NotificationList:
+      type: object
+      required:
+      - items
+      - total
+      - unread_count
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+        total:
+          type: integer
+          minimum: 0
+        unread_count:
+          type: integer
+          minimum: 0
+    PointsWallet:
+      type: object
+      required:
+      - balance
+      - request_cost
+      - helped_count
+      - requested_count
+      - transactions
+      - total_transactions
+      properties:
+        balance:
+          type: integer
+          minimum: 0
+          example: 120
+        request_cost:
+          type: integer
+          enum:
+          - 10
+        helped_count:
+          type: integer
+          minimum: 0
+          example: 8
+          description: Number of requests completed as a helper.
+        requested_count:
+          type: integer
+          minimum: 0
+          example: 3
+          description: Total requests submitted as a requester, across all statuses.
+        transactions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PointTransaction'
+        total_transactions:
+          type: integer
+          minimum: 0
