@@ -1,6 +1,6 @@
 //go:build wireinject
 
-//go:generate wire
+//go:generate go run github.com/google/wire/cmd/wire
 
 package main
 
@@ -13,18 +13,12 @@ import (
 	"github.com/google/wire"
 
 	"FlashHelper/internal/config"
-	"FlashHelper/internal/delivery/api/handler"
-	"FlashHelper/internal/delivery/api/router"
-	"FlashHelper/internal/infra/postgres"
-	"FlashHelper/internal/usecase/implement"
 
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
 )
 
-func ProvideRouter(
-	userHandler *handler.UserHandler,
-) *gin.Engine {
+func ProvideRouter() *gin.Engine {
 	r := gin.Default()
 
 	r.Use(cors.New(cors.Config{
@@ -48,10 +42,6 @@ func ProvideRouter(
 
 	r.GET("/api/docs/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 
-	api := r.Group("/api")
-
-	router.SetupUserRoutes(api, userHandler)
-
 	return r
 }
 
@@ -60,18 +50,6 @@ func InitializeServer(
 	cfg *config.Config,
 ) (*gin.Engine, func(), error) {
 	wire.Build(
-		// Infrastructure
-		postgres.NewDB,
-
-		// Repository
-		postgres.NewUserRepository,
-
-		// UseCase
-		implement.NewUserService,
-
-		// Handler
-		handler.NewUserHandler,
-
 		// Router
 		ProvideRouter,
 	)

@@ -8,10 +8,6 @@ package main
 
 import (
 	"FlashHelper/internal/config"
-	"FlashHelper/internal/delivery/api/handler"
-	"FlashHelper/internal/delivery/api/router"
-	"FlashHelper/internal/infra/postgres"
-	"FlashHelper/internal/usecase/implement"
 	"context"
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
@@ -27,24 +23,14 @@ import (
 // Injectors from wire.go:
 
 func InitializeServer(ctx context.Context, cfg *config.Config) (*gin.Engine, func(), error) {
-	pool, cleanup, err := postgres.NewDB(ctx, cfg)
-	if err != nil {
-		return nil, nil, err
-	}
-	repository := postgres.NewUserRepository(pool)
-	userService := implement.NewUserService(repository)
-	userHandler := handler.NewUserHandler(userService)
-	engine := ProvideRouter(userHandler)
+	engine := ProvideRouter()
 	return engine, func() {
-		cleanup()
 	}, nil
 }
 
 // wire.go:
 
-func ProvideRouter(
-	userHandler *handler.UserHandler,
-) *gin.Engine {
+func ProvideRouter() *gin.Engine {
 	r := gin.Default()
 
 	r.Use(cors.New(cors.Config{
@@ -66,9 +52,6 @@ func ProvideRouter(
 	})
 
 	r.GET("/api/docs/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
-
-	api := r.Group("/api")
-	router.SetupUserRoutes(api, userHandler)
 
 	return r
 }

@@ -12,15 +12,6 @@ import (
 	_ "FlashHelper/docs"
 )
 
-// @title           FlashHelper API
-// @version         1.0
-// @description     API documentation cho FlashHelper
-// @termsOfService  http://swagger.io/terms/
-// @BasePath        /api
-// @securityDefinitions.apikey BearerAuth
-// @in header
-// @name Authorization
-// @description Nhập JWT theo định dạng: Bearer <token>
 func main() {
 	// Logger
 	infra.InitZerolog()
