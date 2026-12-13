@@ -8,50 +8,37 @@ package main
 
 import (
 	"FlashHelper/internal/config"
+	"FlashHelper/internal/delivery/http"
+	"FlashHelper/internal/infra/auth"
+	"FlashHelper/internal/infra/postgres"
+	"FlashHelper/internal/usecase"
 	"context"
-	"github.com/gin-contrib/cors"
-	"github.com/gin-gonic/gin"
-	"github.com/swaggo/files"
-	"github.com/swaggo/gin-swagger"
-	"net/http"
-)
-
-import (
-	_ "FlashHelper/docs"
 )
 
 // Injectors from wire.go:
 
-func InitializeServer(ctx context.Context, cfg *config.Config) (*gin.Engine, func(), error) {
-	engine := ProvideRouter()
-	return engine, func() {
+func InitializeServer(ctx context.Context, cfg *config.Config) (*Application, func(), error) {
+	v := provideClock()
+	google, err := auth.NewGoogle(cfg, v)
+	if err != nil {
+		return nil, nil, err
+	}
+	tokens := auth.NewTokens(cfg, v)
+	pool, cleanup, err := postgres.NewDB(ctx, cfg)
+	if err != nil {
+		return nil, nil, err
+	}
+	users := postgres.NewUsers(pool)
+	transactions := postgres.NewTransactions(pool)
+	usecaseAuth := usecase.NewAuth(google, tokens, users, transactions, v)
+	authHandler := http.NewAuthHandler(usecaseAuth, v)
+	engine := http.NewRouter(cfg, authHandler)
+	notifications := usecase.NewNotifications(transactions, v)
+	application := &Application{
+		Router:        engine,
+		Notifications: notifications,
+	}
+	return application, func() {
+		cleanup()
 	}, nil
-}
-
-// wire.go:
-
-func ProvideRouter() *gin.Engine {
-	r := gin.Default()
-
-	r.Use(cors.New(cors.Config{
-		AllowOrigins: []string{
-			"http://localhost:5173",
-			"http://127.0.0.1:5173",
-		},
-		AllowMethods: []string{
-			"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS",
-		},
-		AllowHeaders: []string{
-			"Origin", "Content-Type", "Accept", "Authorization",
-		},
-		AllowCredentials: true,
-	}))
-
-	r.GET("/api/docs", func(c *gin.Context) {
-		c.Redirect(http.StatusMovedPermanently, "/api/docs/index.html")
-	})
-
-	r.GET("/api/docs/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
-
-	return r
 }

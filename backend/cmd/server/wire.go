@@ -1,58 +1,39 @@
 //go:build wireinject
 
-//go:generate go run github.com/google/wire/cmd/wire
+//go:generate go tool wire
 
 package main
 
 import (
 	"context"
-	"net/http"
-
-	"github.com/gin-contrib/cors"
-	"github.com/gin-gonic/gin"
-	"github.com/google/wire"
 
 	"FlashHelper/internal/config"
+	httpdelivery "FlashHelper/internal/delivery/http"
+	authinfra "FlashHelper/internal/infra/auth"
+	"FlashHelper/internal/infra/postgres"
+	"FlashHelper/internal/usecase"
 
-	swaggerFiles "github.com/swaggo/files"
-	ginSwagger "github.com/swaggo/gin-swagger"
+	"github.com/google/wire"
 )
 
-func ProvideRouter() *gin.Engine {
-	r := gin.Default()
-
-	r.Use(cors.New(cors.Config{
-		AllowOrigins: []string{
-			"http://localhost:5173",
-			"http://127.0.0.1:5173",
-		},
-		AllowMethods: []string{
-			"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS",
-		},
-		AllowHeaders: []string{
-			"Origin", "Content-Type", "Accept", "Authorization",
-		},
-		AllowCredentials: true,
-	}))
-
-	// Swagger
-	r.GET("/api/docs", func(c *gin.Context) {
-		c.Redirect(http.StatusMovedPermanently, "/api/docs/index.html")
-	})
-
-	r.GET("/api/docs/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
-
-	return r
-}
-
-func InitializeServer(
-	ctx context.Context,
-	cfg *config.Config,
-) (*gin.Engine, func(), error) {
+func InitializeServer(ctx context.Context, cfg *config.Config) (*Application, func(), error) {
 	wire.Build(
-		// Router
-		ProvideRouter,
+		postgres.NewDB,
+		postgres.NewTransactions,
+		wire.Bind(new(usecase.Transactor), new(*postgres.Transactions)),
+		provideClock,
+		usecase.NewNotifications,
+		postgres.NewUsers,
+		wire.Bind(new(usecase.UserReader), new(*postgres.Users)),
+		authinfra.NewGoogle,
+		wire.Bind(new(usecase.GoogleVerifier), new(*authinfra.Google)),
+		authinfra.NewTokens,
+		wire.Bind(new(usecase.AccessTokens), new(*authinfra.Tokens)),
+		usecase.NewAuth,
+		wire.Bind(new(httpdelivery.Authentication), new(*usecase.Auth)),
+		httpdelivery.NewAuthHandler,
+		httpdelivery.NewRouter,
+		wire.Struct(new(Application), "*"),
 	)
-
 	return nil, nil, nil
 }

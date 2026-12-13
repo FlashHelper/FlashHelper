@@ -78,7 +78,7 @@ paths:
       description: Validate Google token signature, aud, iss, exp, email_verified, exact hcmut.edu.vn email domain
         and hd claim. Reject invalid tokens with 401 and ineligible/suspended/deleted accounts with 403. Create
         an account and award 50 welcome points atomically only once. No separate OTP challenge. A complete profile
-        is required to create or accept requests.
+        is required to create or accept requests. Email assigned to another Google subject returns 409; accounts are never merged by email.
       requestBody:
         required: true
         content:
@@ -98,6 +98,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -115,6 +117,8 @@ paths:
           description: Sessions revoked
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/ServerError'
   /me:
@@ -132,6 +136,8 @@ paths:
                 $ref: '#/components/schemas/Me'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/ServerError'
     patch:
@@ -161,6 +167,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/ServerError'
     delete:
@@ -213,6 +221,8 @@ paths:
                 $ref: '#/components/schemas/ContactList'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/ServerError'
   /locations:
@@ -260,6 +270,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/ServerError'
   /requests:
@@ -337,6 +349,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/ServerError'
     post:
@@ -698,6 +712,8 @@ paths:
                 $ref: '#/components/schemas/NotificationList'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/ServerError'
   /notifications/read:
@@ -748,6 +764,8 @@ paths:
                 $ref: '#/components/schemas/PointsWallet'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/ServerError'
   /requests/{request_id}/reviews:
@@ -886,7 +904,7 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     Forbidden:
-      description: The caller is not a participant or is not allowed to perform this action.
+      description: The account is ineligible, suspended or deleted, or the caller is not allowed to perform this action.
       content:
         application/json:
           schema:
@@ -899,13 +917,19 @@ components:
             $ref: '#/components/schemas/Error'
     Conflict:
       description: The state disallows this action, another helper won, points are insufficient, active requests
-        prevent deletion, or an idempotency/review key conflicts.
+        prevent deletion, an email belongs to another identity, or an idempotency/review key conflicts.
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
     TooManyRequests:
-      description: Too many authentication or API attempts; try again later.
+      description: Too many sign-in attempts. Login permits 10 attempts per one-minute IP window per process; configure a shared gateway limit for multiple replicas.
+      headers:
+        Retry-After:
+          description: Seconds remaining before the current login window resets.
+          schema:
+            type: integer
+            minimum: 1
       content:
         application/json:
           schema:

@@ -2,7 +2,7 @@
 
 wire:
 	@echo "==> Generating Wire..."
-	@go run github.com/google/wire/cmd/wire ./cmd/server
+	@go tool wire ./cmd/server
 
 docs:
 	@echo "==> Synchronizing Swagger with the target OpenAPI contract..."

@@ -2,62 +2,81 @@
 
 Ứng dụng kết nối sinh viên HCMUT để nhờ và hỗ trợ các việc nhỏ trong khuôn viên trường.
 
-## Công nghệ và phạm vi
+## Công nghệ
 
-- **Mobile:** React Native.
-- **Backend:** Go, Gin, Wire, pgx; REST API và polling.
-- **Database:** PostgreSQL 16.
-- **Đăng nhập:** Google, chỉ chấp nhận email thuộc `hcmut.edu.vn`; không có OTP riêng.
-- **MVP:** hồ sơ, yêu cầu giúp đỡ, nhận việc trực tiếp, chat chữ, thông báo trong app, điểm, đánh giá, báo cáo và xóa tài khoản. Vị trí chọn từ danh mục khu vực/tòa nhà.
+- Go 1.26.11, Gin, Wire, pgx và zerolog.
+- PostgreSQL 16.
+- REST API; contract được định nghĩa trong [openapi.yaml](openapi.yaml).
 
-React Native + Go + PostgreSQL phù hợp với phạm vi này: dùng một backend theo module, một database và job định kỳ; chưa cần Redis, WebSocket hoặc PostGIS. Thông số vận hành phải được đo trên staging.
+## Cấu trúc repository
 
-## Tài liệu
-
-- [Wiki dự án](https://github.com/FlashHelper/FlashHelper/wiki): nghiên cứu, bối cảnh sản phẩm và nội dung chi tiết.
-- [Figma UI/UX](https://www.figma.com/design/H3S78h7mEmuHskH11qdcGS/FlashHelper-UI-UX): các luồng màn hình FlashHelper được đối chiếu trong draft.
-- [REQUIRE.md](REQUIRE.md): câu trả lời và các quyết định đầu vào.
-- [DRAFTDB.md](DRAFTDB.md): thiết kế DB đề xuất, transaction, quyền truy cập, lưu trữ và migration.
-- [openapi.yaml](openapi.yaml): contract API mục tiêu; Swagger được đồng bộ từ file này.
-
-Schema theo `DRAFTDB.md` đã được triển khai trong [backend/migrations](backend/migrations/README.md), gồm migration SQL và runner có version/checksum. Chưa tạo seed hoặc triển khai API nghiệp vụ.
-
-## Chạy backend hiện tại
-
-Cần Docker Compose. Nếu chạy Go trực tiếp, dự án dùng **Go 1.26.11** theo [backend/go.mod](backend/go.mod), đồng bộ với Docker build. Với `GOTOOLCHAIN=auto` (mặc định), lệnh Go tự chọn/tải phiên bản cần thiết khi chạy trong `backend`; không ép `GOTOOLCHAIN=local` nếu Go hệ thống cũ hơn. Xem [Go toolchains](https://go.dev/doc/toolchain).
-
-Tạo `backend/.env` với cấu hình **local** và thay các giá trị mẫu trước khi chạy:
-
-```dotenv
-APP_PORT=8080
-DB_HOST=postgres
-DB_PORT=5432
-DB_USER=flashhelper
-DB_PASSWORD=replace-with-a-local-password
-DB_NAME=flashhelper
-JWT_SECRET_KEY=replace-with-a-long-random-local-secret
+```text
+backend/
+  cmd/server/          Khởi tạo và chạy HTTP server
+  cmd/migrate/         CLI migration
+  cmd/specgen/         Sinh tài liệu Swagger từ contract
+  internal/config/     Cấu hình môi trường
+  internal/domain/     Entity và quy tắc nghiệp vụ
+  internal/usecase/    Điều phối nghiệp vụ và interface repository
+  internal/delivery/   HTTP router, parsing và response
+  internal/infra/      PostgreSQL, transaction và logging
+  migrations/          SQL, migration runner và kiểm thử
+  docs/                Tài liệu Swagger được sinh tự động
+openapi.yaml           Contract API
 ```
+
+## Chạy backend
+
+Cần Go theo phiên bản trong [backend/go.mod](backend/go.mod) và PostgreSQL 16.
+
+Tạo `backend/.env` từ [backend/.env.example](backend/.env.example). Đặt thông tin database/role thực tế, `DB_HOST=127.0.0.1`, `DB_SSLMODE=disable` cho local, `JWT_SECRET_KEY` và `GOOGLE_SUBJECT_HMAC_KEY` ngẫu nhiên ít nhất 32 byte, khác nhau. Khai báo `GOOGLE_CLIENT_IDS`, `JWT_ISSUER`, `JWT_AUDIENCE` theo môi trường. `CORS_ORIGINS` nhận danh sách origin HTTP(S) tách bằng dấu phẩy; `TRUSTED_PROXIES` để trống khi chạy trực tiếp.
+
+Tạo database và role trước, sau đó chạy:
 
 ```sh
 cd backend
-docker compose up -d --build
+go run ./cmd/migrate up
+go run ./cmd/migrate status
+go run ./cmd/server
 ```
+
+Server dùng port 8080 theo mặc định, kiểm tra kết nối DB trước khi listen và xử lý shutdown khi nhận Ctrl+C.
 
 Swagger UI: `http://localhost:8080/api/docs/index.html`.
 
-Compose chạy service `migrate` một lần sau khi PostgreSQL sẵn sàng và trước khi khởi động API. Chuỗi migration bắt đầu trực tiếp bằng users Google và chia theo 4 cụm chức năng; không còn schema username/password hoặc bước chuyển đổi legacy. Lần khởi tạo đầu cần DB trống; các lần sau dùng lịch sử version/checksum. Xem [hướng dẫn migration](backend/migrations/README.md) để kiểm tra version, chạy riêng và triển khai bằng role migration.
+### Docker Compose
 
-## Phát triển
-
-Chạy từ thư mục `backend`:
+Dùng `DB_HOST=postgres` và `APP_PORT=8080` trong `backend/.env`, rồi chạy từ `backend/`:
 
 ```sh
-go test ./...
-go build ./cmd/server
-go build ./cmd/migrate
-go run ./cmd/specgen -check
+docker compose up -d --build
 ```
 
-Sau khi sửa `openapi.yaml`, chạy `go run ./cmd/specgen` để cập nhật các file trong `backend/docs`. Swagger mô tả contract mục tiêu, không xác nhận endpoint đã có trong code.
+Compose chạy PostgreSQL, migration và API theo thứ tự phụ thuộc. Hướng dẫn chi tiết: [database migrations](backend/migrations/README.md).
 
-Frontend React Native chưa có trong snapshot repository này. Cấu hình Google OAuth client ID, domain được phép, JWT và worker cho triển khai được mô tả trong `DRAFTDB.md`.
+## Phát triển và kiểm thử
+
+Chạy từ `backend/`:
+
+| Lệnh | Chức năng |
+| --- | --- |
+| `go test ./...` | Chạy bộ kiểm thử Go |
+| `make build` | Build server và migration CLI vào `bin/` |
+| `go vet ./...` | Kiểm tra mã Go |
+| `make wire` | Sinh dependency injection từ Wire provider |
+| `go run ./cmd/specgen` | Sinh các file trong `backend/docs/` từ `openapi.yaml` |
+| `go run ./cmd/specgen -check` | Kiểm tra Swagger khớp contract |
+
+Integration test dùng PostgreSQL 16 với các biến môi trường:
+
+- `MIGRATION_TEST_DATABASE_URL`: kiểm thử migration.
+- `BACKEND_TEST_DATABASE_URL`: kiểm thử adapter transaction/notification.
+
+Mỗi bộ test dùng schema riêng và bỏ qua integration test tương ứng khi thiếu URL.
+
+## Tài liệu
+
+- [API contract](openapi.yaml).
+- [Hướng dẫn migration](backend/migrations/README.md).
+- [Wiki dự án](https://github.com/FlashHelper/FlashHelper/wiki).
+- [Figma UI/UX](https://www.figma.com/design/H3S78h7mEmuHskH11qdcGS/FlashHelper-UI-UX).

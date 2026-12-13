@@ -2,46 +2,78 @@ package main
 
 import (
 	"context"
-	"fmt"
-
-	"github.com/rs/zerolog/log"
+	"errors"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"FlashHelper/internal/config"
 	"FlashHelper/internal/infra"
 
-	_ "FlashHelper/docs"
+	"github.com/rs/zerolog/log"
 )
 
 func main() {
-	// Logger
 	infra.InitZerolog()
-
-	// Configuration
-	cfg := config.LoadConfig()
-
-	// Initialize application
-	router, cleanup, err := InitializeServer(
-		context.Background(),
-		cfg,
-	)
-	if err != nil {
-		log.Fatal().
-			Err(err).
-			Msg("failed to initialize server")
+	if err := run(); err != nil {
+		log.Error().Err(err).Msg("server stopped")
+		os.Exit(1)
 	}
+}
 
+func run() error {
+	cfg, err := config.LoadConfig()
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	startup, cancel := context.WithTimeout(ctx, 10*time.Second)
+	app, cleanup, err := InitializeServer(startup, cfg)
+	cancel()
+	if err != nil {
+		return err
+	}
 	defer cleanup()
+	server := &http.Server{
+		Addr:              ":" + cfg.AppPort,
+		Handler:           app.Router,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+	listener, err := net.Listen("tcp", server.Addr)
+	if err != nil {
+		return err
+	}
+	defer listener.Close()
+	log.Info().Str("addr", listener.Addr().String()).Msg("server started")
+	return serve(ctx, server, listener)
+}
 
-	// Start HTTP server
-	addr := fmt.Sprintf(":%s", cfg.AppPort)
-
-	log.Info().
-		Str("addr", addr).
-		Msg("server started")
-
-	if err := router.Run(addr); err != nil {
-		log.Fatal().
-			Err(err).
-			Msg("server stopped")
+func serve(ctx context.Context, server *http.Server, listener net.Listener) error {
+	result := make(chan error, 1)
+	go func() { result <- server.Serve(listener) }()
+	select {
+	case err := <-result:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return err
+	case <-ctx.Done():
+		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := server.Shutdown(shutdown); err != nil {
+			_ = server.Close()
+			return err
+		}
+		if err := <-result; err != nil && !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
+		return nil
 	}
 }

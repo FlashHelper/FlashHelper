@@ -6,13 +6,17 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
+
+	"FlashHelper/internal/config"
+	httpdelivery "FlashHelper/internal/delivery/http"
 
 	"github.com/gin-gonic/gin"
 )
 
 func TestRouterServesContractWithoutLegacyUsers(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	router := ProvideRouter()
+	router := httpdelivery.NewRouter(&config.Config{}, httpdelivery.NewAuthHandler(nil, time.Now))
 	document := httptest.NewRecorder()
 	router.ServeHTTP(document, httptest.NewRequest(http.MethodGet, "/api/docs/doc.json", nil))
 	if document.Code != http.StatusOK {
