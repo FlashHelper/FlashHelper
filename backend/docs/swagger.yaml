@@ -27,9 +27,11 @@ info:
     before the original deadline or expires/refunds afterwards.
 
 
+    The MVP supports only campus 2 (Dong Hoa), identified by donghoa in campus and home_campus fields.
     Locations are selected from a catalog; there is no free GPS/map-pin input. Nearby distance is calculated between
     public location centroids within 300m. Eligible notification recipients must be active, available, consenting,
-    notification-enabled and have a selected location updated within 15 minutes. There is no seed data in this change.
+    notification-enabled and have a selected location updated within 15 minutes. Catalog data is prepared separately
+    and is not loaded automatically.
 
 
     Only authorized participants receive private meeting_details. Helpers who withdrew lose private request/chat
@@ -54,7 +56,7 @@ tags:
 - name: Profile
   description: Profiles, settings, and a minimal contacts list.
 - name: Locations
-  description: Campus location selection.
+  description: Location selection at campus 2 (Dong Hoa), the only campus supported by the MVP.
 - name: Requests
   description: Discover and manage help requests.
 - name: Chat
@@ -147,7 +149,9 @@ paths:
       operationId: updateMe
       description: Complete/update profile and settings. A complete profile has nickname and home_campus; real_name
         is required for real-name display. Use available_location_id from the catalog while sharing consent and
-        availability are both enabled. Turning either off clears location and timestamp. Location expires for notification
+        availability are both enabled. Turning either off clears location and timestamp; turning sharing off also
+        disables availability. Explicitly submitting a location refreshes its server timestamp; unrelated updates do not.
+        Location expires for notification
         eligibility after 15 minutes and is removed by maintenance. OS permissions remain client concerns; no GPS
         input is required.
       requestBody:
@@ -208,7 +212,10 @@ paths:
       summary: List contacts connected through help requests
       operationId: listContacts
       description: Return a deduplicated list of people who have been my requester/helper after a request was accepted.
-        Return PublicUser only; do not create private chat outside a request.
+        Include retained assignment history, including withdrawals, without granting access to that request or chat.
+        Sort by most recent accepted_at across the relationship, then counterpart ID descending. Return PublicUser
+        only, with the current chosen display name and retained review aggregates. total counts distinct counterparts
+        before pagination, including when offset is past the last page. Do not create private chat outside a request.
       parameters:
       - $ref: '#/components/parameters/Limit'
       - $ref: '#/components/parameters/Offset'
@@ -219,6 +226,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ContactList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -232,19 +241,18 @@ paths:
       summary: Find campus locations
       operationId: listLocations
       description: Search the active campus building/area catalog. Coordinates are public centroids used for approximate
-        distance and map display. No location CRUD, free map pins or geocoding service. Seed data is a separate
-        task and is not provided in this change.
+        distance and map display. No location CRUD, free map pins or geocoding service. Catalog data is prepared
+        separately and is not loaded automatically.
       parameters:
       - name: campus
         in: query
         required: true
-        description: Selected campus.
+        description: Campus 2 (Dong Hoa); the MVP supports only donghoa.
         schema:
           type: string
           enum:
-          - ly_thuong_kiet
-          - di_an
-          example: ly_thuong_kiet
+          - donghoa
+          example: donghoa
       - name: q
         in: query
         required: false
@@ -281,10 +289,17 @@ paths:
       summary: List nearby requests, my requests, or request history
       operationId: listRequests
       description: nearby requires campus and location_id, computes distance between public catalog centroids, keeps
-        other users open/unexpired requests within 300m, and sorts nearest first. requested/helped sort newest first
+        other users open/unexpired requests within 300m, and sorts by distance ascending, then created_at and ID
+        descending. The reference location must be active and belong to campus. location_id is accepted only for nearby.
+        requested/helped sort newest first
         then ID and serve active/history views. helped includes current or retained helpers, not withdrawn assignments.
-        total uses the same scope/filters before pagination. No continuous GPS or exact meeting instructions for
-        nonparticipants.
+        Resolve eligible expired unclaimed open requests/refunds in the matching scope before applying the requested
+        status filter or pagination. total and items use the same statement snapshot and filters; an empty page still
+        returns the full matching total. Requested and helped omit distance_m. Nonparticipants never receive
+        meeting_details or notified_helper_count; retained helpers lose meeting_details at closed_at +24h.
+        Invalid, empty, repeated or unsupported query parameters return 400. If the expiry owner set changes while
+        acquiring ordered user locks, return 409 QUERY_CHANGED and reload rather than locking more users out of order.
+        No continuous GPS or exact meeting instructions for nonparticipants.
       parameters:
       - name: scope
         in: query
@@ -306,9 +321,8 @@ paths:
         schema:
           type: string
           enum:
-          - ly_thuong_kiet
-          - di_an
-          example: ly_thuong_kiet
+          - donghoa
+          example: donghoa
       - $ref: '#/components/parameters/LocationId'
       - name: category
         in: query
@@ -353,17 +367,28 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/ServerError'
+        '409':
+          $ref: '#/components/responses/Conflict'
     post:
       tags:
       - Requests
       summary: Submit a help request
       operationId: createRequest
       description: Require active completed profile, Idempotency-Key, active location and valid screened content.
-        In one transaction lock the user, check balance >=10, hold/deduct 10 with ledger, create open request expiring
+        At most 3 active requests per requester (open, in_progress, awaiting_confirmation, disputed); closed requests
+        do not count. In one transaction lock the user, expire/refund unclaimed open requests due at server now,
+        check the active limit and balance >=10, hold/deduct 10 with ledger, create open request expiring
         in 30 minutes, and create nearby notifications for eligible active helpers with consenting available location
-        centroids in the same campus within 300m updated within 15 minutes. Save notified_helper_count. Derive requester/status/reward
-        from server. Same actor/key/input replays the existing accessible request; changed input returns 409. No
-        seed locations are provided automatically.
+        centroids in the same campus within 300m and with location age strictly less than 15 minutes; future timestamps
+        are ineligible. Save the number of notifications actually created as notified_helper_count. Notification text
+        is generic and excludes request content and meeting details. Derive requester/status/reward from server.
+        Canonicalize title, description and meeting_details to Unicode NFC, LF line endings and trimmed outer whitespace
+        before validation and hashing; preserve case and internal whitespace. Apply optional defaults before hashing.
+        Academic screening rejects explicit prohibited phrases with 400 ACADEMIC_CONTENT_PROHIBITED before points are deducted.
+        Limit, balance and changed-input conflicts return 409 ACTIVE_REQUEST_LIMIT, INSUFFICIENT_POINTS and IDEMPOTENCY_CONFLICT.
+        Incomplete profiles return 403 PROFILE_INCOMPLETE. Same actor/key/input replays the current accessible request
+        with status 201, even after profile/catalog changes; expiry/refund and closed_at +24h privacy still apply.
+        No seed locations are provided automatically.
       requestBody:
         required: true
         content:
@@ -399,7 +424,9 @@ paths:
         After acceptance/closure/dispute only requester and assigned/retained helper may view private request details.
         Withdrawn helpers lose access. Return timestamps for UI progress and requester-only notified_helper_count.
         Private meeting_details is omitted after terminal closed_at + 24 hours even if the purge worker is late.
-        Resolve open-request expiry/refund before returning a stale open state.
+        Resolve open-request expiry/refund before returning a stale open state. Invalid IDs or unsupported query
+        parameters return 400. If participants change while acquiring ordered locks, return 409 REQUEST_CHANGED
+        and reload. Once expiry makes a request private, a nonparticipant receives 403 after expiry/refund commits.
       parameters:
       - $ref: '#/components/parameters/RequestId'
       responses:
@@ -415,6 +442,10 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/ServerError'
   /requests/{request_id}/accept:
@@ -424,9 +455,13 @@ paths:
       summary: Accept a request directly
       operationId: acceptRequest
       description: Only an active completed-profile student other than the requester may accept an unexpired open
-        request. Lock request and users, atomically create one assignment and set in_progress; another helper loses
+        request. Lock users by ascending ID, then request and assignment; revalidate the observed participants and
+        return 409 REQUEST_CHANGED if they changed. Atomically create one assignment and set in_progress; another helper loses
         with 409. Record accepted_at and unlock private instructions/chat. No application/approval step. Same helper
-        retry for its current in_progress assignment returns the current result; no duplicate assignment.
+        retry for its current in_progress assignment returns the current result; no duplicate assignment or notification.
+        Notify the requester with generic text. An expired unclaimed open request is expired/refunded in a committed
+        transaction before returning 409 REQUEST_STATE_CONFLICT. Active blocking reports/disputed require moderation.
+        No request body is accepted; Idempotency-Key is not required. Nonempty bodies and invalid IDs return 400.
       parameters:
       - $ref: '#/components/parameters/RequestId'
       responses:
@@ -436,6 +471,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HelpRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
@@ -455,12 +492,17 @@ paths:
       description: Current helper only, while in_progress. End assignment as withdrawn, revoke its private request/chat
         access and reopen before the original deadline, otherwise expire/refund requester 10 exactly once. Reopening
         retains the hold and does not resend nearby notifications. A new acceptance creates a new assignment and
-        chat boundary. Disputed/awaiting_confirmation cannot be withdrawn.
+        chat boundary. Disputed/awaiting_confirmation cannot be withdrawn. Notify the requester with generic text.
+        Return no private resource body. Once withdrawn, the former helper cannot repeat the action (403) or access
+        private request data from a new assignment. A reopened unexpired request remains publicly visible without
+        meeting_details or notified_helper_count. Nonempty bodies and invalid IDs return 400; no Idempotency-Key required.
       parameters:
       - $ref: '#/components/parameters/RequestId'
       responses:
         '204':
           description: Withdraw from helping
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
@@ -479,7 +521,9 @@ paths:
       operationId: markRequestDone
       description: Current helper only, in_progress -> awaiting_confirmation; record helper_done_at and notify requester,
         no points yet. Repeat for the same current assignment in awaiting_confirmation returns its existing result.
-        Helper can report missing confirmation; there is no automatic completion.
+        Preserve the original helper_done_at on retry and do not resend notifications. Passing the acceptance deadline
+        does not expire assigned work. Helper can report missing confirmation; there is no automatic completion.
+        Nonempty bodies and invalid IDs return 400; no Idempotency-Key required.
       parameters:
       - $ref: '#/components/parameters/RequestId'
       responses:
@@ -489,6 +533,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HelpRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
@@ -507,7 +553,10 @@ paths:
       operationId: completeRequest
       description: Requester only, in_progress or awaiting_confirmation. Atomically completed/paid with completed_at/closed_at,
         end current assignment, and credit helper 10 exactly once with ledger and notifications. No extra requester
-        deduction. Retry completed returns current result. Disputed requires moderator resolution, not this action.
+        deduction. Notify the helper with generic request_completed and points_received events if notifications
+        are enabled. Retry completed returns current result without repeating effects. Retain the final helper for
+        history/access; omit meeting_details at closed_at +24h. Disputed or active blocking reports require moderator
+        resolution, not this action. Nonempty bodies and invalid IDs return 400; no Idempotency-Key required.
       parameters:
       - $ref: '#/components/parameters/RequestId'
       responses:
@@ -517,6 +566,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HelpRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
@@ -536,7 +587,8 @@ paths:
       description: Requester only, open/in_progress/awaiting_confirmation. Atomically cancelled/refunded with closed_at,
         end retained assignment and refund 10 exactly once, notify helper when applicable. Retry cancelled returns
         existing result. Completed/expired/disputed return 409; process an already-expired open request through
-        expiry/refund before deciding.
+        expiry/refund before deciding, committing expiry/refund even when this action returns 409. Active blocking
+        reports require moderation. Nonempty bodies and invalid IDs return 400; no Idempotency-Key required.
       parameters:
       - $ref: '#/components/parameters/RequestId'
       responses:
@@ -546,6 +598,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HelpRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
@@ -566,7 +620,9 @@ paths:
         messages across all assignments, helper only its current/retained assignment. Withdrawn helper has no access.
         Newest first then ID; total counts authorized messages before pagination. After terminal closed_at +24h
         return an empty items list and total 0 even if physical purge is late; never restore purged chat from report
-        evidence.
+        evidence. Invalid IDs/pagination and unsupported, empty or repeated query parameters return 400. If participants
+        change while acquiring ordered locks, return 409 REQUEST_CHANGED and reload. An empty page still returns
+        the full count of messages visible to the caller.
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/Limit'
@@ -584,6 +640,10 @@ paths:
           $ref: '#/components/responses/NotFound'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/ServerError'
     post:
@@ -594,7 +654,16 @@ paths:
       description: Requester/current helper only, in_progress or awaiting_confirmation. Bind message to current
         assignment and derive sender from JWT. Idempotency-Key required, same input replays accessible resource
         and different input returns 409. Create generic new-message notification for other participant if enabled;
-        do not copy message text to notification/logs/retry caches. Disputed/closed are read-only.
+        do not copy message text to notification/logs/retry caches. Disputed/closed are read-only. Preserve exact
+        decoded text, including outer whitespace, Unicode composition and line endings; reject whitespace-only text,
+        NUL, invalid UTF-8, null, duplicate JSON keys and fields outside SendMessage. Hash request_id, the server-derived
+        current assignment_id and exact text in stable field order. A reused sender/key for another request, assignment
+        or text returns 409 IDEMPOTENCY_CONFLICT, even when the requester can still list the older assignment.
+        Check current participant access and retention before replay. Accessible retries may return their existing
+        message with 201 in disputed/closed states before closed_at +24h, without new writes or notifications.
+        New messages in disputed/closed or blocked requests return 409 CHAT_READ_ONLY; after retention any send/replay
+        returns 409 CHAT_EXPIRED for otherwise authorized participants. A withdrawn helper receives 403. No query
+        parameters are accepted. Participant changes during locking return 409 REQUEST_CHANGED.
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -749,7 +818,10 @@ paths:
       summary: Get point balance, statistics, and transaction history
       operationId: getPointsWallet
       description: One endpoint serves the wallet and View all history. limit/offset apply only to transactions,
-        sorted newest first; balance and statistics always cover all records. The server records transactions when
+        sorted by created_at and ID descending; balance and statistics always cover all retained ledger records,
+        including entries whose request_id became null after request purge. Expire/refund the account's eligible
+        open requests before reading the wallet. Transaction descriptions are generic event labels and do not copy
+        request titles or private meeting details. The server records transactions when
         requests are created, points are refunded, or completion is confirmed. There are no top-up, reward-redemption,
         or manual point-adjustment APIs. Award 50 welcome points only once when an account is created.
       parameters:
@@ -766,6 +838,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '500':
           $ref: '#/components/responses/ServerError'
   /requests/{request_id}/reviews:
@@ -874,18 +948,23 @@ components:
       in: header
       required: true
       description: A new random key per creation action, reused for retries of the same input. Bound to actor and
-        retained resource. Different input with the same key returns 409.
+        resource type for the lifetime of the retained resource. Use exactly one header with 16..64 visible ASCII
+        characters and no whitespace; the server does not trim the key. Different canonical input with the same key
+        returns 409. Replay reads current state and current access/retention, without caching response bodies.
+        Once the resource is purged, replay is not guaranteed and the key may create a new resource; clients should
+        generate a new key for a new action.
       schema:
         type: string
         minLength: 16
         maxLength: 64
+        pattern: '^[!-~]{16,64}$'
         example: c64ca2e0-dbb4-4e54-b875-78a646904818
     LocationId:
       name: location_id
       in: query
       required: false
-      description: Required for nearby. Selected catalog location used as the distance reference point; must belong
-        to the campus query parameter.
+      description: Accepted only for nearby and required there. Selected active catalog location used as the distance
+        reference point; must belong to the campus query parameter. Omit for requested/helped.
       schema:
         type: integer
         format: int64
@@ -964,19 +1043,19 @@ components:
           format: double
           minimum: -90
           maximum: 90
-          example: 10.772
+          example: 10.880698
         longitude:
           type: number
           format: double
           minimum: -180
           maximum: 180
-          example: 106.658
+          example: 106.805107
     Campus:
+      description: Campus 2 (Dong Hoa), the only campus supported by the MVP.
       type: string
       enum:
-      - ly_thuong_kiet
-      - di_an
-      example: ly_thuong_kiet
+      - donghoa
+      example: donghoa
     Category:
       type: string
       enum:
@@ -1078,9 +1157,8 @@ components:
         home_campus:
           type: string
           enum:
-          - ly_thuong_kiet
-          - di_an
-          example: ly_thuong_kiet
+          - donghoa
+          example: donghoa
           nullable: true
         is_verified:
           type: boolean
@@ -1135,9 +1213,8 @@ components:
         home_campus:
           type: string
           enum:
-          - ly_thuong_kiet
-          - di_an
-          example: ly_thuong_kiet
+          - donghoa
+          example: donghoa
         share_approximate_location:
           type: boolean
         notifications_enabled:
@@ -1155,7 +1232,9 @@ components:
       minProperties: 1
       description: Patch only supplied fields. Server rejects protected fields (status, role, balance, is_verified),
         incomplete real-name display or location without sharing consent/availability. Disabling sharing or availability
-        clears location.
+        clears location. Only available_location_id accepts null, and clearing it requires availability to be off.
+        Selecting a non-null location while disabling sharing or availability is rejected. Names must contain
+        non-whitespace text; supplied text is stored without trimming. Text fields reject NUL characters.
       additionalProperties: false
     AuthSession:
       type: object
@@ -1194,12 +1273,11 @@ components:
         campus:
           type: string
           enum:
-          - ly_thuong_kiet
-          - di_an
-          example: ly_thuong_kiet
+          - donghoa
+          example: donghoa
         name:
           type: string
-          example: Building B4
+          example: Building H2
         approximate_location:
           $ref: '#/components/schemas/Point'
       description: An active catalog campus area/building with a public centroid, not a room or exact user location.
@@ -1232,12 +1310,11 @@ components:
         campus:
           type: string
           enum:
-          - ly_thuong_kiet
-          - di_an
-          example: ly_thuong_kiet
+          - donghoa
+          example: donghoa
         approximate_label:
           type: string
-          example: Building B4
+          example: Building H2
         approximate_location:
           $ref: '#/components/schemas/Point'
         meeting_details:
@@ -1284,7 +1361,11 @@ components:
         location:
           $ref: '#/components/schemas/RequestLocationInput'
       description: Publish directly after local input/preview. Server sets reward 10 and original acceptance deadline
-        30 minutes. Content screening blocks prohibited academic-integrity requests before deducting points.
+        30 minutes. Up to 3 active requests per requester. Content screening checks title, description and private
+        meeting_details for explicit academic-integrity violations before deducting points. Only omitted optional
+        fields receive defaults; explicit null and duplicate JSON keys are rejected. Text fields use Unicode NFC,
+        LF line endings and trimmed outer whitespace; internal whitespace and case are preserved. Title and meeting_details
+        must remain nonempty, and text cannot contain NUL characters.
       additionalProperties: false
     HelpRequest:
       type: object
@@ -1415,12 +1496,13 @@ components:
           $ref: '#/components/schemas/PublicUser'
         text:
           type: string
-          example: I am in the Building B4 lobby.
+          example: I am in the Building H2 lobby.
         created_at:
           type: string
           format: date-time
     SendMessage:
       type: object
+      additionalProperties: false
       required:
       - text
       properties:
@@ -1428,7 +1510,8 @@ components:
           type: string
           minLength: 1
           maxLength: 2000
-          example: I am in the Building B4 lobby.
+          description: Exact decoded UTF-8 text is preserved; must contain non-whitespace text and no NUL.
+          example: I am in the Building H2 lobby.
     Notification:
       type: object
       required:
@@ -1514,7 +1597,8 @@ components:
           nullable: true
         description:
           type: string
-          example: 'Helped: Borrow a USB-C charger'
+          example: Help completed
+          description: Generic event label; excludes request titles and private meeting details.
         amount:
           type: integer
           example: 10

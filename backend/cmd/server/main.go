@@ -51,6 +51,8 @@ func run() error {
 		return err
 	}
 	defer listener.Close()
+	stopExpiry := startExpiryWorker(ctx, app.Lifecycle, time.Minute)
+	defer stopExpiry()
 	log.Info().Str("addr", listener.Addr().String()).Msg("server started")
 	return serve(ctx, server, listener)
 }

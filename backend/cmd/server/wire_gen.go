@@ -9,6 +9,7 @@ package main
 import (
 	"FlashHelper/internal/config"
 	"FlashHelper/internal/delivery/http"
+	"FlashHelper/internal/infra/academic"
 	"FlashHelper/internal/infra/auth"
 	"FlashHelper/internal/infra/postgres"
 	"FlashHelper/internal/usecase"
@@ -32,11 +33,30 @@ func InitializeServer(ctx context.Context, cfg *config.Config) (*Application, fu
 	transactions := postgres.NewTransactions(pool)
 	usecaseAuth := usecase.NewAuth(google, tokens, users, transactions, v)
 	authHandler := http.NewAuthHandler(usecaseAuth, v)
-	engine := http.NewRouter(cfg, authHandler)
+	locations := postgres.NewLocations(pool)
+	profiles := usecase.NewProfiles(users, locations, transactions, v)
+	profileHandler := http.NewProfileHandler(profiles)
+	academicPolicy, err := academic.NewPolicy()
+	if err != nil {
+		cleanup()
+		return nil, nil, err
+	}
+	requests := usecase.NewRequests(transactions, academicPolicy, v)
+	requestHandler := http.NewRequestHandler(requests)
+	requestLookup := postgres.NewRequestLookup(pool)
+	lifecycle := usecase.NewLifecycle(requestLookup, transactions, v)
+	lifecycleHandler := http.NewLifecycleHandler(lifecycle)
+	queryLookup := postgres.NewQueryLookup(pool)
+	queries := usecase.NewQueries(queryLookup, transactions, lifecycle, v)
+	queryHandler := http.NewQueryHandler(queries)
+	chat := usecase.NewChat(lifecycle)
+	chatHandler := http.NewChatHandler(chat)
+	engine := http.NewRouter(cfg, authHandler, profileHandler, requestHandler, lifecycleHandler, queryHandler, chatHandler)
 	notifications := usecase.NewNotifications(transactions, v)
 	application := &Application{
 		Router:        engine,
 		Notifications: notifications,
+		Lifecycle:     lifecycle,
 	}
 	return application, func() {
 		cleanup()

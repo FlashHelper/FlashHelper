@@ -19,6 +19,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build \
     -o /out/server \
     ./cmd/server
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -o /out/migrate ./cmd/migrate
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -o /out/catalog ./cmd/catalog
 
 # Stage 2: Run application
 FROM alpine:3.23
@@ -30,6 +31,8 @@ WORKDIR /app
 
 COPY --from=build --chown=app:app /out/server ./server
 COPY --from=build --chown=app:app /out/migrate ./migrate
+COPY --from=build --chown=app:app /out/catalog ./catalog
+COPY --from=build --chown=app:app /src/data/locations.json ./data/locations.json
 
 USER app
 

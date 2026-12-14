@@ -26,7 +26,9 @@ func (s *Transactions) WithinTransaction(ctx context.Context, fn func(usecase.Re
 		defer cancel()
 		_ = tx.Rollback(cleanup)
 	}()
-	if err := fn(usecase.Repositories{Notifications: &notificationRepository{tx: tx}, Users: &authUserRepository{tx: tx}}); err != nil {
+	if err := fn(usecase.Repositories{Notifications: &notificationRepository{tx: tx}, Users: &authUserRepository{tx: tx},
+		Profiles: &profileRepository{authUserRepository{tx: tx}}, Catalog: &catalogRepository{tx: tx},
+		Requests: &requestRepository{tx: tx}, Wallets: &requestWallet{tx: tx}, NearbyNotifications: &nearbyNotificationRepository{tx: tx}, Lifecycle: &lifecycleRepository{tx: tx}, Queries: &queryRepository{tx: tx}, Messages: &messageRepository{tx: tx}}); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)

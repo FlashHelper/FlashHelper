@@ -9,6 +9,7 @@ import (
 
 	"FlashHelper/internal/config"
 	httpdelivery "FlashHelper/internal/delivery/http"
+	"FlashHelper/internal/infra/academic"
 	authinfra "FlashHelper/internal/infra/auth"
 	"FlashHelper/internal/infra/postgres"
 	"FlashHelper/internal/usecase"
@@ -32,6 +33,28 @@ func InitializeServer(ctx context.Context, cfg *config.Config) (*Application, fu
 		usecase.NewAuth,
 		wire.Bind(new(httpdelivery.Authentication), new(*usecase.Auth)),
 		httpdelivery.NewAuthHandler,
+		postgres.NewLocations,
+		wire.Bind(new(usecase.LocationReader), new(*postgres.Locations)),
+		usecase.NewProfiles,
+		wire.Bind(new(httpdelivery.ProfileService), new(*usecase.Profiles)),
+		httpdelivery.NewProfileHandler,
+		academic.NewPolicy,
+		usecase.NewRequests,
+		wire.Bind(new(httpdelivery.RequestService), new(*usecase.Requests)),
+		httpdelivery.NewRequestHandler,
+		postgres.NewRequestLookup,
+		wire.Bind(new(usecase.LifecycleReader), new(*postgres.RequestLookup)),
+		usecase.NewLifecycle,
+		wire.Bind(new(httpdelivery.LifecycleService), new(*usecase.Lifecycle)),
+		httpdelivery.NewLifecycleHandler,
+		postgres.NewQueryLookup,
+		wire.Bind(new(usecase.QueryReader), new(*postgres.QueryLookup)),
+		usecase.NewQueries,
+		wire.Bind(new(httpdelivery.QueryService), new(*usecase.Queries)),
+		httpdelivery.NewQueryHandler,
+		usecase.NewChat,
+		wire.Bind(new(httpdelivery.ChatService), new(*usecase.Chat)),
+		httpdelivery.NewChatHandler,
 		httpdelivery.NewRouter,
 		wire.Struct(new(Application), "*"),
 	)

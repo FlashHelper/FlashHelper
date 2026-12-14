@@ -1,6 +1,9 @@
 package domain
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 const WelcomePoints = 50
 
@@ -21,8 +24,8 @@ type AuthUser struct {
 }
 
 func (u AuthUser) ProfileCompleted() bool {
-	return u.Nickname != nil && *u.Nickname != "" && u.HomeCampus != nil && *u.HomeCampus != "" &&
-		(u.DisplayIdentity != "real_name" || (u.RealName != nil && *u.RealName != ""))
+	return u.Nickname != nil && strings.TrimSpace(*u.Nickname) != "" && u.HomeCampus != nil && *u.HomeCampus == CampusDongHoa &&
+		(u.DisplayIdentity != "real_name" || (u.RealName != nil && strings.TrimSpace(*u.RealName) != ""))
 }
 
 type Session struct{ UserID, TokenVersion int64 }

@@ -14,8 +14,16 @@ type NotificationWriter interface {
 // Repositories contains only adapters bound to the current transaction.
 // Add repositories when a use case needs them, not before.
 type Repositories struct {
-	Notifications NotificationWriter
-	Users         AuthUsers
+	Notifications       NotificationWriter
+	Users               AuthUsers
+	Profiles            ProfileUsers
+	Catalog             CatalogRepository
+	Requests            RequestRepository
+	Wallets             RequestWallet
+	NearbyNotifications NearbyNotificationWriter
+	Lifecycle           LifecycleRepository
+	Queries             QueryRepository
+	Messages            MessageRepository
 }
 
 type Transactor interface {

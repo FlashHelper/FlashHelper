@@ -6,6 +6,7 @@ import (
 
 	_ "FlashHelper/docs"
 	"FlashHelper/internal/config"
+	"FlashHelper/internal/domain"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
@@ -14,7 +15,7 @@ import (
 	ginSwagger "github.com/swaggo/gin-swagger"
 )
 
-func NewRouter(cfg *config.Config, auth *AuthHandler) *gin.Engine {
+func NewRouter(cfg *config.Config, auth *AuthHandler, profiles *ProfileHandler, requests *RequestHandler, lifecycle *LifecycleHandler, queries *QueryHandler, chat *ChatHandler) *gin.Engine {
 	r := gin.New()
 	if err := r.SetTrustedProxies(cfg.TrustedProxies); err != nil {
 		panic("invalid TRUSTED_PROXIES configuration")
@@ -39,6 +40,19 @@ func NewRouter(cfg *config.Config, auth *AuthHandler) *gin.Engine {
 	api := r.Group("/api/v1")
 	api.POST("/auth/google", auth.LimitLogin, auth.Login)
 	api.POST("/auth/logout", auth.RequireSession, auth.Logout)
+	api.GET("/me", auth.RequireSession, profiles.Get)
+	api.PATCH("/me", auth.RequireSession, profiles.Patch)
+	api.GET("/locations", auth.RequireSession, profiles.Locations)
+	api.POST("/requests", auth.RequireSession, requests.Create)
+	api.GET("/requests", auth.RequireSession, queries.List)
+	api.GET("/requests/:request_id", auth.RequireSession, queries.Detail)
+	api.GET("/me/points", auth.RequireSession, queries.Wallet)
+	api.GET("/me/contacts", auth.RequireSession, queries.Contacts)
+	api.GET("/requests/:request_id/messages", auth.RequireSession, chat.List)
+	api.POST("/requests/:request_id/messages", auth.RequireSession, chat.Send)
+	for _, action := range []domain.RequestAction{domain.AcceptRequest, domain.WithdrawRequest, domain.MarkRequestDone, domain.CompleteRequest, domain.CancelRequest} {
+		api.POST("/requests/:request_id/"+string(action), auth.RequireSession, lifecycle.Action(action))
+	}
 	return r
 }
 

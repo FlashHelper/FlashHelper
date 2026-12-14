@@ -16,7 +16,7 @@ import (
 
 func TestRouterServesContractWithoutLegacyUsers(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	router := httpdelivery.NewRouter(&config.Config{}, httpdelivery.NewAuthHandler(nil, time.Now))
+	router := httpdelivery.NewRouter(&config.Config{}, httpdelivery.NewAuthHandler(nil, time.Now), httpdelivery.NewProfileHandler(nil), httpdelivery.NewRequestHandler(nil), httpdelivery.NewLifecycleHandler(nil), httpdelivery.NewQueryHandler(nil), httpdelivery.NewChatHandler(nil))
 	document := httptest.NewRecorder()
 	router.ServeHTTP(document, httptest.NewRequest(http.MethodGet, "/api/docs/doc.json", nil))
 	if document.Code != http.StatusOK {

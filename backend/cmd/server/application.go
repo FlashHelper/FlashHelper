@@ -12,6 +12,7 @@ import (
 type Application struct {
 	Router        *gin.Engine
 	Notifications *usecase.Notifications
+	Lifecycle     *usecase.Lifecycle
 }
 
 func provideClock() func() time.Time { return time.Now }

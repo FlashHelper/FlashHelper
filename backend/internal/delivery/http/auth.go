@@ -103,15 +103,7 @@ type pointResponse struct {
 }
 
 func profileResponse(user domain.AuthUser) meResponse {
-	var name string
-	if user.DisplayIdentity == "real_name" {
-		if user.RealName != nil {
-			name = *user.RealName
-		}
-	} else if user.Nickname != nil {
-		name = *user.Nickname
-	}
-	result := meResponse{ID: user.ID, Email: user.Email, Nickname: user.Nickname, RealName: user.RealName, DisplayName: name,
+	result := meResponse{ID: user.ID, Email: user.Email, Nickname: user.Nickname, RealName: user.RealName, DisplayName: user.DisplayName(),
 		DisplayIdentity: user.DisplayIdentity, HomeCampus: user.HomeCampus, IsVerified: true, ProfileCompleted: user.ProfileCompleted(),
 		ShareApproximateLocation: user.ShareApproximateLocation, NotificationsEnabled: user.NotificationsEnabled, AvailableToHelp: user.AvailableToHelp,
 		AvailableLocationID: user.AvailableLocationID}

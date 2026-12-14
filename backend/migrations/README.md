@@ -1,17 +1,19 @@
 # Database migrations
 
-Schema PostgreSQL 16 theo `DRAFTDB.md`. Không có seed. Runner nhúng SQL vào binary `migrate`, độc lập với HTTP server và không cần thư mục SQL lúc chạy.
+Schema PostgreSQL 16 gồm bốn file khởi tạo. Không có seed. Runner nhúng SQL vào binary `migrate`, độc lập với HTTP server và không cần thư mục SQL lúc chạy.
 
 | Version | Nội dung |
 | --- | --- |
-| 0001 | Users Google và locations |
+| 0001 | Users Google và locations, chỉ dùng campus `donghoa` |
 | 0002 | Requests, lịch sử assignments và ledger điểm |
 | 0003 | Chat theo assignment và notifications |
 | 0004 | Reviews, reports và moderation audit |
 
-Khởi tạo trực tiếp schema hiện tại, không có migration username/password hoặc bước chuyển đổi legacy. Giữ 10 bảng nghiệp vụ vì mỗi bảng có quan hệ hoặc vòng đời riêng. Đã bỏ index riêng trên `reviews(reviewer_id)` và `reports(reporter_id)` vì UNIQUE index `(reviewer_id, client_key)` và `(reporter_id, client_key)` đã hỗ trợ truy vấn/FK theo các cột đầu này.
+Schema khởi tạo gồm bốn file `0001`–`0004`. Bảng locations/users chỉ chấp nhận campus `donghoa` ngay trong `0001`; `users.home_campus` vẫn cho phép NULL khi chưa hoàn chỉnh hồ sơ. Catalog tại [data/locations.json](../data/locations.json) được nạp riêng bằng `go run ./cmd/catalog -file data/locations.json` sau migration; không tự seed khi migration/startup. Xem [README chính](../../README.md).
 
-Lần khởi tạo đầu cần DB trống. DB đã chạy các bản migration trước lần tổ chức lại này không tương thích lịch sử mới; dùng một DB phát triển mới hoặc xử lý riêng dữ liệu cần giữ. Runner không tự drop bảng, xóa volume hay sửa checksum để ép chạy.
+Khởi tạo trực tiếp 10 bảng nghiệp vụ. UNIQUE index `(reviewer_id, client_key)` và `(reporter_id, client_key)` hỗ trợ truy vấn/FK theo các cột đầu này.
+
+Lần khởi tạo đầu cần DB trống. Runner không tự drop bảng, xóa volume hay sửa checksum để ép chạy.
 
 ## Chạy bằng Compose
 
@@ -49,7 +51,7 @@ Khi rollout, chạy migration bằng một job duy nhất trước khi bật API
 
 ## Lịch sử và tính nguyên tử
 
-Runner ghi `version`, tên file, SHA-256 và `applied_at` vào `schema_migrations`. Checksum chuẩn hóa CRLF thành LF để hỗ trợ checkout Windows. Mọi khác biệt nội dung còn lại đều bị từ chối. Không sửa/xóa/đổi tên version đã áp dụng; thêm file `0005_<ten>.sql` rồi tăng liên tiếp, không trùng hoặc bỏ số. Nếu DB có version mới hơn binary hoặc thiếu version ở giữa, runner dừng.
+Runner ghi `version`, tên file, SHA-256 và `applied_at` vào `schema_migrations`. Checksum chuẩn hóa CRLF thành LF để hỗ trợ checkout Windows. Trước lần áp dụng thực tế đầu tiên, có thể chỉnh sửa/gộp các file khởi tạo và cập nhật test/tài liệu tương ứng. Sau khi đã áp dụng vào DB cần giữ, không sửa/xóa/đổi tên version đã áp dụng; thêm version tiếp theo, tăng liên tiếp, không trùng hoặc bỏ số. Runner vẫn từ chối checksum thay đổi, version mới hơn binary hoặc lịch sử thiếu version ở giữa.
 
 Advisory lock theo transaction tuần tự hóa các runner đồng thời. Tất cả version còn thiếu và các bản ghi lịch sử được chạy trong **một transaction**. Bất kỳ lỗi nào đều rollback cả lần nâng cấp; lock tự giải phóng. SQL không được chứa `BEGIN`/`COMMIT`, `CREATE INDEX CONCURRENTLY` hoặc câu lệnh không chạy trong transaction. Không có lệnh `down`; dùng migration sửa tiếp hoặc quy trình restore backup đã kiểm chứng.
 

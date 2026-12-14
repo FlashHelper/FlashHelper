@@ -2,7 +2,7 @@
   "components": {
     "parameters": {
       "IdempotencyKey": {
-        "description": "A new random key per creation action, reused for retries of the same input. Bound to actor and retained resource. Different input with the same key returns 409.",
+        "description": "A new random key per creation action, reused for retries of the same input. Bound to actor and resource type for the lifetime of the retained resource. Use exactly one header with 16..64 visible ASCII characters and no whitespace; the server does not trim the key. Different canonical input with the same key returns 409. Replay reads current state and current access/retention, without caching response bodies. Once the resource is purged, replay is not guaranteed and the key may create a new resource; clients should generate a new key for a new action.",
         "in": "header",
         "name": "Idempotency-Key",
         "required": true,
@@ -10,6 +10,7 @@
           "example": "c64ca2e0-dbb4-4e54-b875-78a646904818",
           "maxLength": 64,
           "minLength": 16,
+          "pattern": "^[!-~]{16,64}$",
           "type": "string"
         }
       },
@@ -26,7 +27,7 @@
         }
       },
       "LocationId": {
-        "description": "Required for nearby. Selected catalog location used as the distance reference point; must belong to the campus query parameter.",
+        "description": "Accepted only for nearby and required there. Selected active catalog location used as the distance reference point; must belong to the campus query parameter. Omit for requested/helped.",
         "in": "query",
         "name": "location_id",
         "required": false,
@@ -172,11 +173,11 @@
         "type": "object"
       },
       "Campus": {
+        "description": "Campus 2 (Dong Hoa), the only campus supported by the MVP.",
         "enum": [
-          "ly_thuong_kiet",
-          "di_an"
+          "donghoa"
         ],
-        "example": "ly_thuong_kiet",
+        "example": "donghoa",
         "type": "string"
       },
       "Category": {
@@ -210,7 +211,7 @@
       },
       "CreateRequest": {
         "additionalProperties": false,
-        "description": "Publish directly after local input/preview. Server sets reward 10 and original acceptance deadline 30 minutes. Content screening blocks prohibited academic-integrity requests before deducting points.",
+        "description": "Publish directly after local input/preview. Server sets reward 10 and original acceptance deadline 30 minutes. Up to 3 active requests per requester. Content screening checks title, description and private meeting_details for explicit academic-integrity violations before deducting points. Only omitted optional fields receive defaults; explicit null and duplicate JSON keys are rejected. Text fields use Unicode NFC, LF line endings and trimmed outer whitespace; internal whitespace and case are preserved. Title and meeting_details must remain nonempty, and text cannot contain NUL characters.",
         "properties": {
           "category": {
             "default": "small_task",
@@ -436,10 +437,9 @@
           },
           "campus": {
             "enum": [
-              "ly_thuong_kiet",
-              "di_an"
+              "donghoa"
             ],
-            "example": "ly_thuong_kiet",
+            "example": "donghoa",
             "type": "string"
           },
           "id": {
@@ -449,7 +449,7 @@
             "type": "integer"
           },
           "name": {
-            "example": "Building B4",
+            "example": "Building H2",
             "type": "string"
           }
         },
@@ -519,10 +519,9 @@
           },
           "home_campus": {
             "enum": [
-              "ly_thuong_kiet",
-              "di_an"
+              "donghoa"
             ],
-            "example": "ly_thuong_kiet",
+            "example": "donghoa",
             "nullable": true,
             "type": "string"
           },
@@ -608,7 +607,7 @@
             "$ref": "#/components/schemas/PublicUser"
           },
           "text": {
-            "example": "I am in the Building B4 lobby.",
+            "example": "I am in the Building H2 lobby.",
             "type": "string"
           }
         },
@@ -726,14 +725,14 @@
       "Point": {
         "properties": {
           "latitude": {
-            "example": 10.772,
+            "example": 10.880698,
             "format": "double",
             "maximum": 90,
             "minimum": -90,
             "type": "number"
           },
           "longitude": {
-            "example": 106.658,
+            "example": 106.805107,
             "format": "double",
             "maximum": 180,
             "minimum": -180,
@@ -758,7 +757,8 @@
             "type": "string"
           },
           "description": {
-            "example": "Helped: Borrow a USB-C charger",
+            "description": "Generic event label; excludes request titles and private meeting details.",
+            "example": "Help completed",
             "type": "string"
           },
           "id": {
@@ -1024,7 +1024,7 @@
         "description": "Public catalog label/centroid. Private meeting_details is included only for the requester or assigned/retained helper and omitted after closed_at + 24 hours. No exact coordinates are stored.",
         "properties": {
           "approximate_label": {
-            "example": "Building B4",
+            "example": "Building H2",
             "type": "string"
           },
           "approximate_location": {
@@ -1032,10 +1032,9 @@
           },
           "campus": {
             "enum": [
-              "ly_thuong_kiet",
-              "di_an"
+              "donghoa"
             ],
-            "example": "ly_thuong_kiet",
+            "example": "donghoa",
             "type": "string"
           },
           "location_id": {
@@ -1174,9 +1173,11 @@
         "type": "object"
       },
       "SendMessage": {
+        "additionalProperties": false,
         "properties": {
           "text": {
-            "example": "I am in the Building B4 lobby.",
+            "description": "Exact decoded UTF-8 text is preserved; must contain non-whitespace text and no NUL.",
+            "example": "I am in the Building H2 lobby.",
             "maxLength": 2000,
             "minLength": 1,
             "type": "string"
@@ -1189,7 +1190,7 @@
       },
       "UpdateMe": {
         "additionalProperties": false,
-        "description": "Patch only supplied fields. Server rejects protected fields (status, role, balance, is_verified), incomplete real-name display or location without sharing consent/availability. Disabling sharing or availability clears location.",
+        "description": "Patch only supplied fields. Server rejects protected fields (status, role, balance, is_verified), incomplete real-name display or location without sharing consent/availability. Disabling sharing or availability clears location. Only available_location_id accepts null, and clearing it requires availability to be off. Selecting a non-null location while disabling sharing or availability is rejected. Names must contain non-whitespace text; supplied text is stored without trimming. Text fields reject NUL characters.",
         "minProperties": 1,
         "properties": {
           "available_location_id": {
@@ -1212,10 +1213,9 @@
           },
           "home_campus": {
             "enum": [
-              "ly_thuong_kiet",
-              "di_an"
+              "donghoa"
             ],
-            "example": "ly_thuong_kiet",
+            "example": "donghoa",
             "type": "string"
           },
           "nickname": {
@@ -1249,7 +1249,7 @@
     }
   },
   "info": {
-    "description": "Target API contract for FlashHelper React Native + Go/Gin + PostgreSQL. This is a design contract, not a declaration that the current CRUD scaffold implements these endpoints. REQUIRE.md records product decisions; DRAFTDB.md maps Figma screens to API/use cases/data.\n\nGoogle sign-in replaces OTP/password authentication. The server validates Google ID tokens (signature, audience, issuer, expiry, email_verified, exact email domain and hosted domain hcmut.edu.vn), identifies users by sub and issues a one-hour FlashHelper access JWT. No application refresh token. Each authenticated call checks account status and token_version; logout revokes all FlashHelper sessions for that account. Verification means email access, not current student status or legal identity.\n\nUse snake_case JSON, positive integer IDs and RFC3339 UTC timestamps. One account can request and provide help. Helper acceptance is direct. Lifecycle: open -\u003e in_progress -\u003e awaiting_confirmation -\u003e completed; requester may complete from in_progress. Cancellation/expiry refund the held 10 points. Active blocking reports create disputed, freeze settlement and are resolved by a trusted moderator tool using the same use cases. Closed settlements are not reopened by reports.\n\nAward 50 welcome points once per account. Hold/deduct 10 on request creation; credit the helper once on completion or refund the requester once on cancellation/expiry. State, wallet, ledger and notifications change atomically. Expire unclaimed open requests at 30 minutes both during reads/actions and in a scheduled job. Withdrawal reopens before the original deadline or expires/refunds afterwards.\n\nLocations are selected from a catalog; there is no free GPS/map-pin input. Nearby distance is calculated between public location centroids within 300m. Eligible notification recipients must be active, available, consenting, notification-enabled and have a selected location updated within 15 minutes. There is no seed data in this change.\n\nOnly authorized participants receive private meeting_details. Helpers who withdrew lose private request/chat access. Messages belong to individual assignments; a new helper cannot see prior assignments. Chat and meeting details stop being returned 24 hours after terminal closure and are purged by a worker. Reports may retain a separate minimal evidence snapshot for 180 days after resolution. PublicUser never exposes email or an unselected real name.\n\nIdempotency-Key is required for request/message/review/report creation: same actor/key/input replays an accessible existing resource; changed input returns 409. Keys are retained with their resource, never as copies of private response bodies. Replay is not guaranteed after resource retention expires. REST/polling and in-app notifications only; no payments, push, WebSocket, image uploads or public admin CRUD.",
+    "description": "Target API contract for FlashHelper React Native + Go/Gin + PostgreSQL. This is a design contract, not a declaration that the current CRUD scaffold implements these endpoints. REQUIRE.md records product decisions; DRAFTDB.md maps Figma screens to API/use cases/data.\n\nGoogle sign-in replaces OTP/password authentication. The server validates Google ID tokens (signature, audience, issuer, expiry, email_verified, exact email domain and hosted domain hcmut.edu.vn), identifies users by sub and issues a one-hour FlashHelper access JWT. No application refresh token. Each authenticated call checks account status and token_version; logout revokes all FlashHelper sessions for that account. Verification means email access, not current student status or legal identity.\n\nUse snake_case JSON, positive integer IDs and RFC3339 UTC timestamps. One account can request and provide help. Helper acceptance is direct. Lifecycle: open -\u003e in_progress -\u003e awaiting_confirmation -\u003e completed; requester may complete from in_progress. Cancellation/expiry refund the held 10 points. Active blocking reports create disputed, freeze settlement and are resolved by a trusted moderator tool using the same use cases. Closed settlements are not reopened by reports.\n\nAward 50 welcome points once per account. Hold/deduct 10 on request creation; credit the helper once on completion or refund the requester once on cancellation/expiry. State, wallet, ledger and notifications change atomically. Expire unclaimed open requests at 30 minutes both during reads/actions and in a scheduled job. Withdrawal reopens before the original deadline or expires/refunds afterwards.\n\nThe MVP supports only campus 2 (Dong Hoa), identified by donghoa in campus and home_campus fields. Locations are selected from a catalog; there is no free GPS/map-pin input. Nearby distance is calculated between public location centroids within 300m. Eligible notification recipients must be active, available, consenting, notification-enabled and have a selected location updated within 15 minutes. Catalog data is prepared separately and is not loaded automatically.\n\nOnly authorized participants receive private meeting_details. Helpers who withdrew lose private request/chat access. Messages belong to individual assignments; a new helper cannot see prior assignments. Chat and meeting details stop being returned 24 hours after terminal closure and are purged by a worker. Reports may retain a separate minimal evidence snapshot for 180 days after resolution. PublicUser never exposes email or an unselected real name.\n\nIdempotency-Key is required for request/message/review/report creation: same actor/key/input replays an accessible existing resource; changed input returns 409. Keys are retained with their resource, never as copies of private response bodies. Replay is not guaranteed after resource retention expires. REST/polling and in-app notifications only; no payments, push, WebSocket, image uploads or public admin CRUD.",
     "title": "FlashHelper MVP API",
     "version": "0.2.0"
   },
@@ -1332,20 +1332,19 @@
     },
     "/locations": {
       "get": {
-        "description": "Search the active campus building/area catalog. Coordinates are public centroids used for approximate distance and map display. No location CRUD, free map pins or geocoding service. Seed data is a separate task and is not provided in this change.",
+        "description": "Search the active campus building/area catalog. Coordinates are public centroids used for approximate distance and map display. No location CRUD, free map pins or geocoding service. Catalog data is prepared separately and is not loaded automatically.",
         "operationId": "listLocations",
         "parameters": [
           {
-            "description": "Selected campus.",
+            "description": "Campus 2 (Dong Hoa); the MVP supports only donghoa.",
             "in": "query",
             "name": "campus",
             "required": true,
             "schema": {
               "enum": [
-                "ly_thuong_kiet",
-                "di_an"
+                "donghoa"
               ],
-              "example": "ly_thuong_kiet",
+              "example": "donghoa",
               "type": "string"
             }
           },
@@ -1469,7 +1468,7 @@
         ]
       },
       "patch": {
-        "description": "Complete/update profile and settings. A complete profile has nickname and home_campus; real_name is required for real-name display. Use available_location_id from the catalog while sharing consent and availability are both enabled. Turning either off clears location and timestamp. Location expires for notification eligibility after 15 minutes and is removed by maintenance. OS permissions remain client concerns; no GPS input is required.",
+        "description": "Complete/update profile and settings. A complete profile has nickname and home_campus; real_name is required for real-name display. Use available_location_id from the catalog while sharing consent and availability are both enabled. Turning either off clears location and timestamp; turning sharing off also disables availability. Explicitly submitting a location refreshes its server timestamp; unrelated updates do not. Location expires for notification eligibility after 15 minutes and is removed by maintenance. OS permissions remain client concerns; no GPS input is required.",
         "operationId": "updateMe",
         "requestBody": {
           "content": {
@@ -1513,7 +1512,7 @@
     },
     "/me/contacts": {
       "get": {
-        "description": "Return a deduplicated list of people who have been my requester/helper after a request was accepted. Return PublicUser only; do not create private chat outside a request.",
+        "description": "Return a deduplicated list of people who have been my requester/helper after a request was accepted. Include retained assignment history, including withdrawals, without granting access to that request or chat. Sort by most recent accepted_at across the relationship, then counterpart ID descending. Return PublicUser only, with the current chosen display name and retained review aggregates. total counts distinct counterparts before pagination, including when offset is past the last page. Do not create private chat outside a request.",
         "operationId": "listContacts",
         "parameters": [
           {
@@ -1534,6 +1533,9 @@
             },
             "description": "List contacts connected through help requests"
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
@@ -1552,7 +1554,7 @@
     },
     "/me/points": {
       "get": {
-        "description": "One endpoint serves the wallet and View all history. limit/offset apply only to transactions, sorted newest first; balance and statistics always cover all records. The server records transactions when requests are created, points are refunded, or completion is confirmed. There are no top-up, reward-redemption, or manual point-adjustment APIs. Award 50 welcome points only once when an account is created.",
+        "description": "One endpoint serves the wallet and View all history. limit/offset apply only to transactions, sorted by created_at and ID descending; balance and statistics always cover all retained ledger records, including entries whose request_id became null after request purge. Expire/refund the account's eligible open requests before reading the wallet. Transaction descriptions are generic event labels and do not copy request titles or private meeting details. The server records transactions when requests are created, points are refunded, or completion is confirmed. There are no top-up, reward-redemption, or manual point-adjustment APIs. Award 50 welcome points only once when an account is created.",
         "operationId": "getPointsWallet",
         "parameters": [
           {
@@ -1572,6 +1574,9 @@
               }
             },
             "description": "Get point balance, statistics, and transaction history"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -1667,7 +1672,7 @@
     },
     "/requests": {
       "get": {
-        "description": "nearby requires campus and location_id, computes distance between public catalog centroids, keeps other users open/unexpired requests within 300m, and sorts nearest first. requested/helped sort newest first then ID and serve active/history views. helped includes current or retained helpers, not withdrawn assignments. total uses the same scope/filters before pagination. No continuous GPS or exact meeting instructions for nonparticipants.",
+        "description": "nearby requires campus and location_id, computes distance between public catalog centroids, keeps other users open/unexpired requests within 300m, and sorts by distance ascending, then created_at and ID descending. The reference location must be active and belong to campus. location_id is accepted only for nearby. requested/helped sort newest first then ID and serve active/history views. helped includes current or retained helpers, not withdrawn assignments. Resolve eligible expired unclaimed open requests/refunds in the matching scope before applying the requested status filter or pagination. total and items use the same statement snapshot and filters; an empty page still returns the full matching total. Requested and helped omit distance_m. Nonparticipants never receive meeting_details or notified_helper_count; retained helpers lose meeting_details at closed_at +24h. Invalid, empty, repeated or unsupported query parameters return 400. If the expiry owner set changes while acquiring ordered user locks, return 409 QUERY_CHANGED and reload rather than locking more users out of order. No continuous GPS or exact meeting instructions for nonparticipants.",
         "operationId": "listRequests",
         "parameters": [
           {
@@ -1692,10 +1697,9 @@
             "required": false,
             "schema": {
               "enum": [
-                "ly_thuong_kiet",
-                "di_an"
+                "donghoa"
               ],
-              "example": "ly_thuong_kiet",
+              "example": "donghoa",
               "type": "string"
             }
           },
@@ -1762,6 +1766,9 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -1772,7 +1779,7 @@
         ]
       },
       "post": {
-        "description": "Require active completed profile, Idempotency-Key, active location and valid screened content. In one transaction lock the user, check balance \u003e=10, hold/deduct 10 with ledger, create open request expiring in 30 minutes, and create nearby notifications for eligible active helpers with consenting available location centroids in the same campus within 300m updated within 15 minutes. Save notified_helper_count. Derive requester/status/reward from server. Same actor/key/input replays the existing accessible request; changed input returns 409. No seed locations are provided automatically.",
+        "description": "Require active completed profile, Idempotency-Key, active location and valid screened content. At most 3 active requests per requester (open, in_progress, awaiting_confirmation, disputed); closed requests do not count. In one transaction lock the user, expire/refund unclaimed open requests due at server now, check the active limit and balance \u003e=10, hold/deduct 10 with ledger, create open request expiring in 30 minutes, and create nearby notifications for eligible active helpers with consenting available location centroids in the same campus within 300m and with location age strictly less than 15 minutes; future timestamps are ineligible. Save the number of notifications actually created as notified_helper_count. Notification text is generic and excludes request content and meeting details. Derive requester/status/reward from server. Canonicalize title, description and meeting_details to Unicode NFC, LF line endings and trimmed outer whitespace before validation and hashing; preserve case and internal whitespace. Apply optional defaults before hashing. Academic screening rejects explicit prohibited phrases with 400 ACADEMIC_CONTENT_PROHIBITED before points are deducted. Limit, balance and changed-input conflicts return 409 ACTIVE_REQUEST_LIMIT, INSUFFICIENT_POINTS and IDEMPOTENCY_CONFLICT. Incomplete profiles return 403 PROFILE_INCOMPLETE. Same actor/key/input replays the current accessible request with status 201, even after profile/catalog changes; expiry/refund and closed_at +24h privacy still apply. No seed locations are provided automatically.",
         "operationId": "createRequest",
         "parameters": [
           {
@@ -1824,7 +1831,7 @@
     },
     "/requests/{request_id}": {
       "get": {
-        "description": "Active signed-in users may view others unexpired open requests with public catalog locations. After acceptance/closure/dispute only requester and assigned/retained helper may view private request details. Withdrawn helpers lose access. Return timestamps for UI progress and requester-only notified_helper_count. Private meeting_details is omitted after terminal closed_at + 24 hours even if the purge worker is late. Resolve open-request expiry/refund before returning a stale open state.",
+        "description": "Active signed-in users may view others unexpired open requests with public catalog locations. After acceptance/closure/dispute only requester and assigned/retained helper may view private request details. Withdrawn helpers lose access. Return timestamps for UI progress and requester-only notified_helper_count. Private meeting_details is omitted after terminal closed_at + 24 hours even if the purge worker is late. Resolve open-request expiry/refund before returning a stale open state. Invalid IDs or unsupported query parameters return 400. If participants change while acquiring ordered locks, return 409 REQUEST_CHANGED and reload. Once expiry makes a request private, a nonparticipant receives 403 after expiry/refund commits.",
         "operationId": "getRequest",
         "parameters": [
           {
@@ -1842,6 +1849,9 @@
             },
             "description": "Get request details and progress"
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
@@ -1850,6 +1860,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
@@ -1863,7 +1876,7 @@
     },
     "/requests/{request_id}/accept": {
       "post": {
-        "description": "Only an active completed-profile student other than the requester may accept an unexpired open request. Lock request and users, atomically create one assignment and set in_progress; another helper loses with 409. Record accepted_at and unlock private instructions/chat. No application/approval step. Same helper retry for its current in_progress assignment returns the current result; no duplicate assignment.",
+        "description": "Only an active completed-profile student other than the requester may accept an unexpired open request. Lock users by ascending ID, then request and assignment; revalidate the observed participants and return 409 REQUEST_CHANGED if they changed. Atomically create one assignment and set in_progress; another helper loses with 409. Record accepted_at and unlock private instructions/chat. No application/approval step. Same helper retry for its current in_progress assignment returns the current result; no duplicate assignment or notification. Notify the requester with generic text. An expired unclaimed open request is expired/refunded in a committed transaction before returning 409 REQUEST_STATE_CONFLICT. Active blocking reports/disputed require moderation. No request body is accepted; Idempotency-Key is not required. Nonempty bodies and invalid IDs return 400.",
         "operationId": "acceptRequest",
         "parameters": [
           {
@@ -1880,6 +1893,9 @@
               }
             },
             "description": "Accept a request directly"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -1905,7 +1921,7 @@
     },
     "/requests/{request_id}/cancel": {
       "post": {
-        "description": "Requester only, open/in_progress/awaiting_confirmation. Atomically cancelled/refunded with closed_at, end retained assignment and refund 10 exactly once, notify helper when applicable. Retry cancelled returns existing result. Completed/expired/disputed return 409; process an already-expired open request through expiry/refund before deciding.",
+        "description": "Requester only, open/in_progress/awaiting_confirmation. Atomically cancelled/refunded with closed_at, end retained assignment and refund 10 exactly once, notify helper when applicable. Retry cancelled returns existing result. Completed/expired/disputed return 409; process an already-expired open request through expiry/refund before deciding, committing expiry/refund even when this action returns 409. Active blocking reports require moderation. Nonempty bodies and invalid IDs return 400; no Idempotency-Key required.",
         "operationId": "cancelRequest",
         "parameters": [
           {
@@ -1922,6 +1938,9 @@
               }
             },
             "description": "Requester cancels a request"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -1947,7 +1966,7 @@
     },
     "/requests/{request_id}/complete": {
       "post": {
-        "description": "Requester only, in_progress or awaiting_confirmation. Atomically completed/paid with completed_at/closed_at, end current assignment, and credit helper 10 exactly once with ledger and notifications. No extra requester deduction. Retry completed returns current result. Disputed requires moderator resolution, not this action.",
+        "description": "Requester only, in_progress or awaiting_confirmation. Atomically completed/paid with completed_at/closed_at, end current assignment, and credit helper 10 exactly once with ledger and notifications. No extra requester deduction. Notify the helper with generic request_completed and points_received events if notifications are enabled. Retry completed returns current result without repeating effects. Retain the final helper for history/access; omit meeting_details at closed_at +24h. Disputed or active blocking reports require moderator resolution, not this action. Nonempty bodies and invalid IDs return 400; no Idempotency-Key required.",
         "operationId": "completeRequest",
         "parameters": [
           {
@@ -1964,6 +1983,9 @@
               }
             },
             "description": "Requester confirms completion"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -1989,7 +2011,7 @@
     },
     "/requests/{request_id}/mark-done": {
       "post": {
-        "description": "Current helper only, in_progress -\u003e awaiting_confirmation; record helper_done_at and notify requester, no points yet. Repeat for the same current assignment in awaiting_confirmation returns its existing result. Helper can report missing confirmation; there is no automatic completion.",
+        "description": "Current helper only, in_progress -\u003e awaiting_confirmation; record helper_done_at and notify requester, no points yet. Repeat for the same current assignment in awaiting_confirmation returns its existing result. Preserve the original helper_done_at on retry and do not resend notifications. Passing the acceptance deadline does not expire assigned work. Helper can report missing confirmation; there is no automatic completion. Nonempty bodies and invalid IDs return 400; no Idempotency-Key required.",
         "operationId": "markRequestDone",
         "parameters": [
           {
@@ -2006,6 +2028,9 @@
               }
             },
             "description": "Helper marks the help as done"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -2031,7 +2056,7 @@
     },
     "/requests/{request_id}/messages": {
       "get": {
-        "description": "Requester and current/retained helper only; no helper assigned returns 403. Requester may see messages across all assignments, helper only its current/retained assignment. Withdrawn helper has no access. Newest first then ID; total counts authorized messages before pagination. After terminal closed_at +24h return an empty items list and total 0 even if physical purge is late; never restore purged chat from report evidence.",
+        "description": "Requester and current/retained helper only; no helper assigned returns 403. Requester may see messages across all assignments, helper only its current/retained assignment. Withdrawn helper has no access. Newest first then ID; total counts authorized messages before pagination. After terminal closed_at +24h return an empty items list and total 0 even if physical purge is late; never restore purged chat from report evidence. Invalid IDs/pagination and unsupported, empty or repeated query parameters return 400. If participants change while acquiring ordered locks, return 409 REQUEST_CHANGED and reload. An empty page still returns the full count of messages visible to the caller.",
         "operationId": "listMessages",
         "parameters": [
           {
@@ -2055,6 +2080,9 @@
             },
             "description": "List messages for a request"
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
@@ -2063,6 +2091,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
@@ -2074,7 +2105,7 @@
         ]
       },
       "post": {
-        "description": "Requester/current helper only, in_progress or awaiting_confirmation. Bind message to current assignment and derive sender from JWT. Idempotency-Key required, same input replays accessible resource and different input returns 409. Create generic new-message notification for other participant if enabled; do not copy message text to notification/logs/retry caches. Disputed/closed are read-only.",
+        "description": "Requester/current helper only, in_progress or awaiting_confirmation. Bind message to current assignment and derive sender from JWT. Idempotency-Key required, same input replays accessible resource and different input returns 409. Create generic new-message notification for other participant if enabled; do not copy message text to notification/logs/retry caches. Disputed/closed are read-only. Preserve exact decoded text, including outer whitespace, Unicode composition and line endings; reject whitespace-only text, NUL, invalid UTF-8, null, duplicate JSON keys and fields outside SendMessage. Hash request_id, the server-derived current assignment_id and exact text in stable field order. A reused sender/key for another request, assignment or text returns 409 IDEMPOTENCY_CONFLICT, even when the requester can still list the older assignment. Check current participant access and retention before replay. Accessible retries may return their existing message with 201 in disputed/closed states before closed_at +24h, without new writes or notifications. New messages in disputed/closed or blocked requests return 409 CHAT_READ_ONLY; after retention any send/replay returns 409 CHAT_EXPIRED for otherwise authorized participants. A withdrawn helper receives 403. No query parameters are accepted. Participant changes during locking return 409 REQUEST_CHANGED.",
         "operationId": "sendMessage",
         "parameters": [
           {
@@ -2331,7 +2362,7 @@
     },
     "/requests/{request_id}/withdraw": {
       "post": {
-        "description": "Current helper only, while in_progress. End assignment as withdrawn, revoke its private request/chat access and reopen before the original deadline, otherwise expire/refund requester 10 exactly once. Reopening retains the hold and does not resend nearby notifications. A new acceptance creates a new assignment and chat boundary. Disputed/awaiting_confirmation cannot be withdrawn.",
+        "description": "Current helper only, while in_progress. End assignment as withdrawn, revoke its private request/chat access and reopen before the original deadline, otherwise expire/refund requester 10 exactly once. Reopening retains the hold and does not resend nearby notifications. A new acceptance creates a new assignment and chat boundary. Disputed/awaiting_confirmation cannot be withdrawn. Notify the requester with generic text. Return no private resource body. Once withdrawn, the former helper cannot repeat the action (403) or access private request data from a new assignment. A reopened unexpired request remains publicly visible without meeting_details or notified_helper_count. Nonempty bodies and invalid IDs return 400; no Idempotency-Key required.",
         "operationId": "withdrawFromRequest",
         "parameters": [
           {
@@ -2341,6 +2372,9 @@
         "responses": {
           "204": {
             "description": "Withdraw from helping"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -2386,7 +2420,7 @@
       "name": "Profile"
     },
     {
-      "description": "Campus location selection.",
+      "description": "Location selection at campus 2 (Dong Hoa), the only campus supported by the MVP.",
       "name": "Locations"
     },
     {

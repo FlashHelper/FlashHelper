@@ -7,6 +7,7 @@ import (
 	"mime"
 	"net/url"
 	"strconv"
+	"unicode/utf8"
 
 	"FlashHelper/internal/domain"
 
@@ -30,12 +31,51 @@ func DecodeJSON(c *gin.Context, target any) error {
 	if err := decoder.Decode(new(any)); err != io.EOF {
 		return invalidInput("Body must contain one JSON object.")
 	}
+	if !utf8.Valid(body) || checkJSONKeys(json.NewDecoder(bytes.NewReader(body))) != nil {
+		return invalidInput("JSON must use valid UTF-8 and contain no duplicate object keys.")
+	}
 	decoder = json.NewDecoder(bytes.NewReader(body))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil {
 		return invalidInput("Invalid JSON body or unknown fields.")
 	}
 	return nil
+}
+
+func checkJSONKeys(decoder *json.Decoder) error {
+	token, err := decoder.Token()
+	if err != nil {
+		return err
+	}
+	delimiter, structured := token.(json.Delim)
+	if !structured {
+		return nil
+	}
+	if delimiter == '{' {
+		seen := map[string]bool{}
+		for decoder.More() {
+			key, err := decoder.Token()
+			if err != nil {
+				return err
+			}
+			name, ok := key.(string)
+			if !ok || seen[name] {
+				return invalidInput("Duplicate JSON key.")
+			}
+			seen[name] = true
+			if err := checkJSONKeys(decoder); err != nil {
+				return err
+			}
+		}
+	} else {
+		for decoder.More() {
+			if err := checkJSONKeys(decoder); err != nil {
+				return err
+			}
+		}
+	}
+	_, err = decoder.Token()
+	return err
 }
 
 func ParseID(value string) (int64, error) {

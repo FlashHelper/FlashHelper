@@ -122,9 +122,10 @@ func TestIntegrationFreshAndConstraints(t *testing.T) {
 		t.Fatal("unexpected schema, history, or seed data")
 	}
 	execSQL(t, ctx, conn, `
-		INSERT INTO locations (id, code, campus, name, latitude, longitude) VALUES (1, 'test', 'di_an', 'Test', 10, 106);
+		INSERT INTO locations (id, code, campus, name, latitude, longitude) VALUES (1, 'test', 'donghoa', 'Test', 10, 106);
 		INSERT INTO users (id, google_subject_hash, email) VALUES
 			(1, 'subject1', 'one@hcmut.edu.vn'), (2, 'subject2', 'two@hcmut.edu.vn'), (3, 'subject3', 'three@hcmut.edu.vn');
+		UPDATE users SET home_campus = 'donghoa' WHERE id = 1;
 		INSERT INTO requests (id, requester_id, location_id, title, meeting_details, client_key, input_hash) VALUES
 			(1, 1, 1, 'Test', 'Private', 'r1', 'hash1'), (2, 1, 1, 'Test 2', 'Private', 'r2', 'hash2');
 		INSERT INTO request_assignments (id, request_id, helper_id) VALUES (1, 1, 2);
@@ -140,6 +141,10 @@ func TestIntegrationFreshAndConstraints(t *testing.T) {
 		{"23514", `UPDATE users SET email = 'one@sub.hcmut.edu.vn' WHERE id = 1`},
 		{"23514", `UPDATE users SET available_to_help = true WHERE id = 1`},
 		{"23514", `UPDATE locations SET latitude = 91 WHERE id = 1`},
+		{"23514", `UPDATE locations SET campus = 'ly_thuong_kiet' WHERE id = 1`},
+		{"23514", `UPDATE locations SET campus = 'di_an' WHERE id = 1`},
+		{"23514", `UPDATE users SET home_campus = 'ly_thuong_kiet' WHERE id = 1`},
+		{"23514", `UPDATE users SET home_campus = 'di_an' WHERE id = 1`},
 		{"23514", `UPDATE requests SET status = 'completed' WHERE id = 1`},
 		{"23514", `UPDATE requests SET status = 'completed', point_state = 'paid' WHERE id = 1`},
 		{"23514", `UPDATE requests SET status = 'disputed' WHERE id = 1`},

@@ -1,4 +1,4 @@
-.PHONY: wire docs build migrate migrate-status up down run test fmt clean update
+.PHONY: wire docs build migrate migrate-status catalog up down run test fmt clean update
 
 wire:
 	@echo "==> Generating Wire..."
@@ -12,6 +12,10 @@ build:
 	@echo "==> Building application..."
 	@go build -o ./bin/server.exe ./cmd/server
 	@go build -o ./bin/migrate.exe ./cmd/migrate
+	@go build -o ./bin/catalog.exe ./cmd/catalog
+
+catalog:
+	@go run ./cmd/catalog -file data/locations.json
 
 migrate:
 	@go run ./cmd/migrate up

@@ -98,7 +98,7 @@ func TestErrorResponses(t *testing.T) {
 
 func TestRouterErrorsAndCORS(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	router := NewRouter(&config.Config{CORSOrigins: []string{"http://localhost:5173"}}, NewAuthHandler(nil, time.Now))
+	router := NewRouter(&config.Config{CORSOrigins: []string{"http://localhost:5173"}}, NewAuthHandler(nil, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil))
 	router.GET("/panic-test", func(c *gin.Context) { panic("private panic value") })
 	for _, test := range []struct {
 		method, path string

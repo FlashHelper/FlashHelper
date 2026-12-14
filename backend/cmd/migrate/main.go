@@ -5,12 +5,11 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"net"
-	"net/url"
 	"os"
 	"os/signal"
 	"time"
 
+	"FlashHelper/internal/config"
 	"FlashHelper/migrations"
 
 	"github.com/jackc/pgx/v5"
@@ -64,26 +63,5 @@ func execute() error {
 }
 
 func databaseURL() (string, error) {
-	if dsn := os.Getenv("MIGRATION_DATABASE_URL"); dsn != "" {
-		return dsn, nil
-	}
-	// Local Compose may use DB_*; deployments should supply a dedicated migration
-	// role via MIGRATION_DATABASE_URL (including the required TLS settings).
-	for _, key := range []string{"DB_HOST", "DB_PORT", "DB_USER", "DB_PASSWORD", "DB_NAME"} {
-		if os.Getenv(key) == "" {
-			return "", fmt.Errorf("set MIGRATION_DATABASE_URL or all DB_* connection variables; missing %s", key)
-		}
-	}
-	u := &url.URL{
-		Scheme: "postgres",
-		User:   url.UserPassword(os.Getenv("DB_USER"), os.Getenv("DB_PASSWORD")),
-		Host:   net.JoinHostPort(os.Getenv("DB_HOST"), os.Getenv("DB_PORT")),
-		Path:   "/" + os.Getenv("DB_NAME"),
-	}
-	if mode := os.Getenv("DB_SSLMODE"); mode != "" {
-		query := u.Query()
-		query.Set("sslmode", mode)
-		u.RawQuery = query.Encode()
-	}
-	return u.String(), nil
+	return config.DatabaseURL("MIGRATION_DATABASE_URL")
 }
