@@ -68,6 +68,9 @@ func (p ProfilePatch) Validate() error {
 }
 
 func (u AuthUser) DisplayName() string {
+	if u.Status == "deleted" {
+		return "Tài khoản đã xóa"
+	}
 	if u.DisplayIdentity == "real_name" {
 		if u.RealName != nil {
 			return *u.RealName

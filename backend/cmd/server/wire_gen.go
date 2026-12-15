@@ -51,8 +51,15 @@ func InitializeServer(ctx context.Context, cfg *config.Config) (*Application, fu
 	queryHandler := http.NewQueryHandler(queries)
 	chat := usecase.NewChat(lifecycle)
 	chatHandler := http.NewChatHandler(chat)
-	engine := http.NewRouter(cfg, authHandler, profileHandler, requestHandler, lifecycleHandler, queryHandler, chatHandler)
 	notifications := usecase.NewNotifications(transactions, v)
+	notificationHandler := http.NewNotificationHandler(notifications)
+	reviews := usecase.NewReviews(lifecycle)
+	reviewHandler := http.NewReviewHandler(reviews)
+	reports := usecase.NewReports(lifecycle)
+	reportHandler := http.NewReportHandler(reports)
+	accounts := usecase.NewAccounts(google, transactions, v)
+	accountHandler := http.NewAccountHandler(accounts)
+	engine := http.NewRouter(cfg, authHandler, profileHandler, requestHandler, lifecycleHandler, queryHandler, chatHandler, notificationHandler, reviewHandler, reportHandler, accountHandler)
 	application := &Application{
 		Router:        engine,
 		Notifications: notifications,

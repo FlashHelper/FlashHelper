@@ -111,6 +111,8 @@ func (m *requestMemory) View(_ context.Context, id int64) (domain.HelpRequest, e
 			if a := m.assignmentFor(id); a != nil {
 				r.Helper = &domain.PublicUser{ID: a.HelperID, DisplayName: m.actors[a.HelperID].DisplayName()}
 				r.AcceptedAt = &a.AcceptedAt
+				r.HelperMeetingDetails = r.MeetingDetails
+				r.AssignmentEndedAt = a.EndedAt
 			}
 			return r, m.fail("view")
 		}
@@ -404,8 +406,11 @@ func TestLifecycleEligibilityAndDisputeGuards(t *testing.T) {
 	actor.TokenVersion = 0
 	actor.Status = "suspended"
 	m.actors[2] = actor
-	if _, err := s.Act(ctx, domain.Session{UserID: 2}, id, domain.MarkRequestDone); errorCode(err) != "ACCOUNT_FORBIDDEN" {
-		t.Fatal("suspended actor reached lifecycle")
+	if _, err := s.Act(ctx, domain.Session{UserID: 2}, id, domain.MarkRequestDone); errorCode(err) != "REQUEST_DISPUTED" {
+		t.Fatal("suspended actor bypassed the dispute guard")
+	}
+	if _, err := s.Act(ctx, domain.Session{UserID: 2}, id, domain.AcceptRequest); errorCode(err) != "ACCOUNT_FORBIDDEN" {
+		t.Fatal("suspended actor accepted work")
 	}
 }
 

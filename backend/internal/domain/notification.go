@@ -7,13 +7,29 @@ import (
 )
 
 type Notification struct {
+	ID        int64
 	UserID    int64
 	RequestID *int64
 	Type      string
 	Title     string
 	Body      string
 	EventKey  string
+	ReadAt    *time.Time
 	CreatedAt time.Time
+}
+
+type NotificationList struct {
+	Items              []Notification
+	Total, UnreadCount int
+}
+
+func ValidateNotificationIDs(ids []int64) error {
+	for _, id := range ids {
+		if id < 1 || id > MaxID {
+			return &Error{Kind: InvalidInput, Code: "INVALID_INPUT", Message: "Notification IDs must be positive safe integers."}
+		}
+	}
+	return nil
 }
 
 func (n Notification) Validate() error {

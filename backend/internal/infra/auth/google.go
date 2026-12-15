@@ -84,7 +84,7 @@ func (g *Google) Verify(ctx context.Context, raw string) (domain.GoogleIdentity,
 	}
 	mac := hmac.New(sha256.New, g.hmacKey)
 	_, _ = mac.Write([]byte(payload.Subject))
-	return domain.GoogleIdentity{SubjectHash: hex.EncodeToString(mac.Sum(nil)), Email: email}, nil
+	return domain.GoogleIdentity{SubjectHash: hex.EncodeToString(mac.Sum(nil)), Email: email, IssuedAt: claims.IssuedAt.Time}, nil
 }
 
 type certTransport struct{ base http.RoundTripper }

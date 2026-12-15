@@ -61,6 +61,9 @@ func (q *chatMemory) List(_ context.Context, scope domain.MessageScope, page dom
 	}
 	var rows []domain.Message
 	for _, m := range q.messages {
+		if a, found := q.m.assignments[m.AssignmentID]; found && a.ChatExpired(scope.Now) {
+			continue
+		}
 		if m.RequestID == scope.RequestID && (scope.AssignmentID == nil || m.AssignmentID == *scope.AssignmentID) {
 			m.Sender = domain.PublicUser{ID: m.SenderID, DisplayName: q.m.actors[m.SenderID].DisplayName()}
 			rows = append(rows, m)

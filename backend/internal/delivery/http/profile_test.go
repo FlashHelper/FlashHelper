@@ -47,7 +47,7 @@ func profileRequest(router http.Handler, method, path, body string, authenticate
 
 func TestProfileHTTPPatchPresenceAndProtectedFields(t *testing.T) {
 	stub := &profileStub{user: domain.AuthUser{ID: 1, Status: "active", DisplayIdentity: "nickname"}}
-	router := NewRouter(&config.Config{}, NewAuthHandler(&authStub{session: domain.Session{UserID: 1}}, time.Now), NewProfileHandler(stub), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil))
+	router := NewRouter(&config.Config{}, NewAuthHandler(&authStub{session: domain.Session{UserID: 1}}, time.Now), NewProfileHandler(stub), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil), NewNotificationHandler(nil), NewReviewHandler(nil), NewReportHandler(nil), NewAccountHandler(nil))
 	for _, test := range []struct{ method, path string }{{"GET", "/api/v1/me"}, {"PATCH", "/api/v1/me"}, {"GET", "/api/v1/locations?campus=donghoa"}} {
 		if w := profileRequest(router, test.method, test.path, `{"nickname":"Valid"}`, false); w.Code != 401 {
 			t.Fatalf("anonymous profile/catalog access: %d", w.Code)
@@ -89,7 +89,7 @@ func TestProfileAndPublicDTOPrivacy(t *testing.T) {
 	u := domain.AuthUser{ID: 1, Email: "private@hcmut.edu.vn", Nickname: &nickname, RealName: &realName, HomeCampus: &campus, DisplayIdentity: "nickname"}
 	for _, identity := range []string{"nickname", "real_name"} {
 		u.DisplayIdentity = identity
-		data, err := json.Marshal(publicProfileResponse(u, nil, 0))
+		data, err := json.Marshal(publicUserView(domain.PublicUser{ID: u.ID, DisplayName: u.DisplayName()}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -110,7 +110,12 @@ func TestProfileAndPublicDTOPrivacy(t *testing.T) {
 		}
 	}
 	stub := &profileStub{user: u}
-	router := NewRouter(&config.Config{}, NewAuthHandler(&authStub{session: domain.Session{UserID: 1}}, time.Now), NewProfileHandler(stub), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil))
+	deleted := u
+	deleted.Status = "deleted"
+	if public := publicUserView(domain.PublicUser{ID: deleted.ID, DisplayName: u.DisplayName(), Deleted: true}); public.IsVerified || public.DisplayName != "Tài khoản đã xóa" {
+		t.Fatal("deleted public profile retained verification or old identity", public)
+	}
+	router := NewRouter(&config.Config{}, NewAuthHandler(&authStub{session: domain.Session{UserID: 1}}, time.Now), NewProfileHandler(stub), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil), NewNotificationHandler(nil), NewReviewHandler(nil), NewReportHandler(nil), NewAccountHandler(nil))
 	w := profileRequest(router, "GET", "/api/v1/me", "", true)
 	var me map[string]any
 	if err := json.Unmarshal(w.Body.Bytes(), &me); err != nil {

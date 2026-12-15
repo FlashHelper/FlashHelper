@@ -260,7 +260,7 @@ func TestIntegrationRequestReplayCurrentParticipants(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, `INSERT INTO request_assignments(request_id,helper_id,accepted_at)VALUES($1,2,$2)`, r.ID, *now); err != nil {
+	if _, err := pool.Exec(ctx, `INSERT INTO request_assignments(request_id,helper_id,accepted_at,meeting_details)SELECT id,2,$2,meeting_details FROM requests WHERE id=$1`, r.ID, *now); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx, `UPDATE requests SET status='in_progress' WHERE id=$1`, r.ID); err != nil {

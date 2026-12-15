@@ -7,6 +7,13 @@ import (
 	"FlashHelper/internal/domain"
 )
 
+// NotificationInbox operates only on adapters bound to the current transaction.
+type NotificationInbox interface {
+	List(context.Context, int64, domain.Page) (domain.NotificationList, error)
+	LockOwners(context.Context, []int64) (map[int64]int64, error)
+	MarkRead(context.Context, int64, []int64, time.Time) error
+}
+
 type Notifications struct {
 	transactions Transactor
 	now          func() time.Time
@@ -14,6 +21,65 @@ type Notifications struct {
 
 func NewNotifications(transactions Transactor, now func() time.Time) *Notifications {
 	return &Notifications{transactions: transactions, now: now}
+}
+
+func (s *Notifications) List(ctx context.Context, session domain.Session, page domain.Page) (domain.NotificationList, error) {
+	if err := page.Validate(); err != nil {
+		return domain.NotificationList{}, err
+	}
+	var result domain.NotificationList
+	err := s.transactions.WithinTransaction(ctx, func(repos Repositories) error {
+		user, err := repos.Users.LockByID(ctx, session.UserID)
+		if err != nil {
+			return err
+		}
+		if err := checkSession(user, session); err != nil {
+			return err
+		}
+		result, err = repos.NotificationInbox.List(ctx, user.ID, page)
+		return err
+	})
+	if err != nil {
+		return domain.NotificationList{}, err
+	}
+	return result, nil
+}
+
+func (s *Notifications) MarkRead(ctx context.Context, session domain.Session, ids []int64) error {
+	if err := domain.ValidateNotificationIDs(ids); err != nil {
+		return err
+	}
+	unique := make([]int64, 0, len(ids))
+	seen := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		if !seen[id] {
+			unique = append(unique, id)
+			seen[id] = true
+		}
+	}
+	return s.transactions.WithinTransaction(ctx, func(repos Repositories) error {
+		user, err := repos.Users.LockByID(ctx, session.UserID)
+		if err != nil {
+			return err
+		}
+		if err := checkSession(user, session); err != nil {
+			return err
+		}
+		if len(unique) == 0 {
+			return nil
+		}
+		owners, err := repos.NotificationInbox.LockOwners(ctx, unique)
+		if err != nil {
+			return err
+		}
+		for _, id := range unique {
+			owner, found := owners[id]
+			if !found || owner != user.ID {
+				return &domain.Error{Kind: domain.Forbidden, Code: "NOTIFICATION_FORBIDDEN", Message: "Every notification must belong to the current user."}
+			}
+		}
+		return repos.NotificationInbox.MarkRead(ctx, user.ID, unique, s.now().UTC())
+	})
 }
 
 // Publish commits the entire batch or returns an error without a partial result.

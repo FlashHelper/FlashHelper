@@ -128,7 +128,7 @@ func TestIntegrationFreshAndConstraints(t *testing.T) {
 		UPDATE users SET home_campus = 'donghoa' WHERE id = 1;
 		INSERT INTO requests (id, requester_id, location_id, title, meeting_details, client_key, input_hash) VALUES
 			(1, 1, 1, 'Test', 'Private', 'r1', 'hash1'), (2, 1, 1, 'Test 2', 'Private', 'r2', 'hash2');
-		INSERT INTO request_assignments (id, request_id, helper_id) VALUES (1, 1, 2);
+		INSERT INTO request_assignments (id, request_id, helper_id, meeting_details) VALUES (1, 1, 2, 'Private');
 		INSERT INTO point_transactions (user_id, type, amount) VALUES (1, 'welcome_bonus', 50);
 		INSERT INTO point_transactions (user_id, request_id, type, amount) VALUES (1, 1, 'request_created', -10);
 		INSERT INTO notifications (user_id, request_id, type, title, body, event_key)
@@ -140,6 +140,7 @@ func TestIntegrationFreshAndConstraints(t *testing.T) {
 		{"23514", `UPDATE users SET email = 'One@hcmut.edu.vn' WHERE id = 1`},
 		{"23514", `UPDATE users SET email = 'one@sub.hcmut.edu.vn' WHERE id = 1`},
 		{"23514", `UPDATE users SET available_to_help = true WHERE id = 1`},
+		{"23514", `UPDATE users SET status='deleted',deleted_at=now(),email=NULL,role='moderator' WHERE id=3`},
 		{"23514", `UPDATE locations SET latitude = 91 WHERE id = 1`},
 		{"23514", `UPDATE locations SET campus = 'ly_thuong_kiet' WHERE id = 1`},
 		{"23514", `UPDATE locations SET campus = 'di_an' WHERE id = 1`},
@@ -148,9 +149,12 @@ func TestIntegrationFreshAndConstraints(t *testing.T) {
 		{"23514", `UPDATE requests SET status = 'completed' WHERE id = 1`},
 		{"23514", `UPDATE requests SET status = 'completed', point_state = 'paid' WHERE id = 1`},
 		{"23514", `UPDATE requests SET status = 'disputed' WHERE id = 1`},
+		{"23514", `UPDATE requests SET moderation_hold = true WHERE id = 1`},
 		{"23514", `UPDATE requests SET meeting_details = NULL WHERE id = 1`},
 		{"23514", `UPDATE requests SET expires_at = expires_at + interval '1 minute' WHERE id = 1`},
-		{"23505", `INSERT INTO request_assignments (request_id, helper_id) VALUES (1, 3)`},
+		{"23505", `INSERT INTO request_assignments (request_id, helper_id, meeting_details) VALUES (1, 3, 'Private')`},
+		{"23514", `INSERT INTO request_assignments (request_id, helper_id) VALUES (2, 3)`},
+		{"23514", `UPDATE request_assignments SET private_purged_at=now(),meeting_details=NULL WHERE id=1`},
 		{"23505", `INSERT INTO point_transactions (user_id, type, amount) VALUES (1, 'welcome_bonus', 50)`},
 		{"23514", `INSERT INTO point_transactions (user_id, type, amount) VALUES (1, 'request_created', -10)`},
 		{"23514", `INSERT INTO point_transactions (user_id, request_id, type, amount) VALUES (1, 2, 'request_created', -9)`},
@@ -167,9 +171,15 @@ func TestIntegrationFreshAndConstraints(t *testing.T) {
 		rejected(t, ctx, conn, test.code, test.sql)
 	}
 	// Withdrawal releases the unique slot, even when the same helper accepts again.
+	execSQL(t, ctx, conn, `UPDATE requests SET status='disputed',disputed_from_status='open',moderation_hold=true WHERE id=2`)
+	if scalar(t, ctx, conn, `SELECT count(*) FROM requests WHERE id=2 AND moderation_hold AND disputed_from_status='open'`) != 1 {
+		t.Fatal("open-request moderator hold was not retained")
+	}
+	rejected(t, ctx, conn, "23514", `UPDATE requests SET status='open',disputed_from_status=NULL WHERE id=2`)
+	execSQL(t, ctx, conn, `UPDATE requests SET status='open',disputed_from_status=NULL,moderation_hold=false WHERE id=2`)
 	execSQL(t, ctx, conn, `
 		UPDATE request_assignments SET withdrawn_at = now(), ended_at = now() WHERE id = 1;
-		INSERT INTO request_assignments (id, request_id, helper_id) VALUES (2, 1, 2);
+		INSERT INTO request_assignments (id, request_id, helper_id, meeting_details) VALUES (2, 1, 2, 'Private');
 		INSERT INTO point_transactions (user_id, request_id, type, amount) VALUES (1, 1, 'request_refunded', 10);
 		INSERT INTO reviews (assignment_id, reviewer_id, reviewee_id, rating, client_key, input_hash) VALUES (2, 1, 2, 5, 'review1', 'hash');
 		INSERT INTO reports (id, request_id, assignment_id, reporter_id, reason_code, reason, client_key, input_hash)

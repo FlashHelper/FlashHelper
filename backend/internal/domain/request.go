@@ -75,6 +75,7 @@ func (input CreateRequestInput) Hash() string {
 }
 
 type PublicUser struct {
+	Deleted       bool
 	ID            int64
 	DisplayName   string
 	RatingAverage *float64
@@ -89,6 +90,8 @@ type HelpRequest struct {
 	Requester                                       PublicUser
 	Helper                                          *PublicUser
 	MeetingDetails                                  *string
+	HelperMeetingDetails                            *string
+	AssignmentEndedAt                               *time.Time
 	CreatedAt, ExpiresAt                            time.Time
 	AcceptedAt, HelperDoneAt, CompletedAt, ClosedAt *time.Time
 	DisputedFromStatus                              *string
@@ -98,6 +101,7 @@ type HelpRequest struct {
 }
 
 func (r HelpRequest) ForRequester(now time.Time) HelpRequest {
+	r.HelperMeetingDetails = nil
 	r.ShowNotifiedHelperCount = true
 	if r.ClosedAt != nil && !now.Before(r.ClosedAt.Add(PrivateRequestLifetime)) {
 		r.MeetingDetails = nil
@@ -114,13 +118,15 @@ func (r HelpRequest) ForActor(actorID int64, now time.Time) (HelpRequest, error)
 	r.ShowNotifiedHelperCount = false
 	r.Input.MeetingDetails = ""
 	if r.Helper != nil && r.Helper.ID == actorID {
-		if r.ClosedAt != nil && !now.Before(r.ClosedAt.Add(PrivateRequestLifetime)) {
+		r.MeetingDetails, r.HelperMeetingDetails = r.HelperMeetingDetails, nil
+		if r.AssignmentEndedAt != nil && !now.Before(r.AssignmentEndedAt.Add(PrivateRequestLifetime)) {
 			r.MeetingDetails = nil
 		}
 		return r, nil
 	}
 	if r.Status == "open" && now.Before(r.ExpiresAt) {
 		r.MeetingDetails = nil
+		r.HelperMeetingDetails = nil
 		return r, nil
 	}
 	return HelpRequest{}, ParticipantForbidden()

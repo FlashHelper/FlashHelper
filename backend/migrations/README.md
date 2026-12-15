@@ -5,13 +5,15 @@ Schema PostgreSQL 16 gồm bốn file khởi tạo. Không có seed. Runner nhú
 | Version | Nội dung |
 | --- | --- |
 | 0001 | Users Google và locations, chỉ dùng campus `donghoa` |
-| 0002 | Requests, lịch sử assignments và ledger điểm |
+| 0002 | Requests, lịch sử assignments, ledger điểm và moderator hold độc lập |
 | 0003 | Chat theo assignment và notifications |
 | 0004 | Reviews, reports và moderation audit |
 
 Schema khởi tạo gồm bốn file `0001`–`0004`. Bảng locations/users chỉ chấp nhận campus `donghoa` ngay trong `0001`; `users.home_campus` vẫn cho phép NULL khi chưa hoàn chỉnh hồ sơ. Catalog tại [data/locations.json](../data/locations.json) được nạp riêng bằng `go run ./cmd/catalog -file data/locations.json` sau migration; không tự seed khi migration/startup. Xem [README chính](../../README.md).
 
 Khởi tạo trực tiếp 10 bảng nghiệp vụ. UNIQUE index `(reviewer_id, client_key)` và `(reporter_id, client_key)` hỗ trợ truy vấn/FK theo các cột đầu này.
+
+`users.role` chỉ nhận `user/moderator`, không được public API sửa. `requests.moderation_hold` lưu tối đa một hold hoạt động; hold yêu cầu status disputed, và `disputed_from_status` cho phép open/in_progress/awaiting_confirmation. Hold không tự hết hạn; report blockers và hold được kiểm tra cùng transaction trước settlement.
 
 Lần khởi tạo đầu cần DB trống. Runner không tự drop bảng, xóa volume hay sửa checksum để ép chạy.
 
@@ -35,7 +37,7 @@ Khi có bảng trùng tên nhưng chưa có lịch sử tương ứng, migration
 
 ## Chạy trực tiếp / triển khai
 
-Từ `backend`, cung cấp `MIGRATION_DATABASE_URL` bằng biến môi trường hoặc `.env`, dùng role migration và TLS phù hợp môi trường. Không truyền DSN trên command line. Nếu không có URL, runner yêu cầu đủ `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`; `DB_SSLMODE` tùy chọn. Host `postgres` trong `.env` mẫu chỉ dùng trong mạng Compose.
+Từ `backend`, cung cấp `MIGRATION_DATABASE_URL` bằng biến môi trường hoặc `.env`, dùng role migration và TLS phù hợp môi trường. Không truyền DSN trên command line. Nếu không có URL, runner yêu cầu đủ `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`; `DB_SSLMODE` tùy chọn. `.env.example` dùng `DB_HOST=127.0.0.1` cho local; khi chạy trong mạng Compose, đổi thành `DB_HOST=postgres`. Runner dừng nếu `.env` tồn tại nhưng không đọc hoặc parse được; khi không có file này, dùng cấu hình từ môi trường.
 
 ```sh
 go run ./cmd/migrate status
@@ -61,7 +63,9 @@ CHECK/UNIQUE/FK bảo vệ kiểu dữ liệu, trạng thái/settlement, một a
 
 Quyền truy cập, requester không tự nhận việc, review đúng hai bên của assignment cuối đã completed, quyết định report, cân bằng ledger/ví, cập nhật `updated_at` và lịch purge vẫn phải thực hiện trong transaction use case/worker. Schema không tự cộng/trừ balance, xác thực Google hoặc xóa dữ liệu theo thời gian. Service phải cấp `created_at`/`expires_at` nhất quán nếu ghi timestamp tường minh; mặc định DB đặt deadline đúng 30 phút.
 
-Purge request theo thứ tự message/review → report → assignment → request, sau khi các điều kiện retention trong draft được đáp ứng; ledger, notification và audit giữ row với FK đã SET NULL. Runtime không được sửa/xóa ledger tùy ý; cấp quyền maintenance riêng khi triển khai purge tài khoản.
+Schema pre-deployment giữ bốn file khởi tạo. `request_assignments.meeting_details` chứa snapshot tạo trong transaction accept; CHECK yêu cầu snapshot trước purge, chỉ cho đặt NULL với `private_purged_at >= ended_at +24h`. Bản nguồn trên request có thời hạn `closed_at +24h`, độc lập assignment. Maintenance xóa chat đã hết hạn và các giá trị private, không xóa request/assignment/report, không sửa ledger hoặc settlement. Evidence đã xử lý được đặt NULL sau 180 ngày, metadata/kết quả vẫn giữ. Notification không có hạn 30 ngày.
+
+Tài khoản deleted bắt buộc bỏ thông tin cá nhân/vị trí và role moderator; HMAC chỉ còn tối đa 180 ngày để chặn đăng ký lại. User tombstone vẫn giữ khi cần tham chiếu FK/ledger/lịch sử, không hard delete trong MVP. FK SET NULL bảo vệ lịch sử nếu có nghiệp vụ xóa được duyệt trong tương lai; sự tồn tại của FK không tự cấp phép purge bản ghi nghiệp vụ. Runtime không được sửa/xóa ledger tùy ý; cấp service role riêng cho CLI maintenance theo hướng dẫn ở README gốc.
 
 ## Kiểm thử
 

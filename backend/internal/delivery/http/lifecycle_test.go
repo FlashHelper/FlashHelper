@@ -34,7 +34,7 @@ func (s *lifecycleStub) Act(_ context.Context, session domain.Session, id int64,
 func TestLifecycleHTTPActionsAndErrors(t *testing.T) {
 	stub := &lifecycleStub{}
 	auth := &authStub{session: domain.Session{UserID: 2}}
-	router := NewRouter(&config.Config{}, NewAuthHandler(auth, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(stub), NewQueryHandler(nil), NewChatHandler(nil))
+	router := NewRouter(&config.Config{}, NewAuthHandler(auth, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(stub), NewQueryHandler(nil), NewChatHandler(nil), NewNotificationHandler(nil), NewReviewHandler(nil), NewReportHandler(nil), NewAccountHandler(nil))
 	for _, action := range []domain.RequestAction{domain.AcceptRequest, domain.WithdrawRequest, domain.MarkRequestDone, domain.CompleteRequest, domain.CancelRequest} {
 		path := "/api/v1/requests/123/" + string(action)
 		w := profileRequest(router, "POST", path, "", false)
@@ -97,7 +97,7 @@ func TestLifecycleHTTPActionsAndErrors(t *testing.T) {
 
 func TestLifecycleRejectsMissingBearerBeforeService(t *testing.T) {
 	stub := &lifecycleStub{}
-	router := NewRouter(&config.Config{}, NewAuthHandler(&authStub{}, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(stub), NewQueryHandler(nil), NewChatHandler(nil))
+	router := NewRouter(&config.Config{}, NewAuthHandler(&authStub{}, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(stub), NewQueryHandler(nil), NewChatHandler(nil), NewNotificationHandler(nil), NewReviewHandler(nil), NewReportHandler(nil), NewAccountHandler(nil))
 	r := httptest.NewRequest("POST", "/api/v1/requests/1/accept", nil)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, r)

@@ -28,19 +28,13 @@ func NewAuthHandler(service Authentication, now func() time.Time) *AuthHandler {
 }
 
 func (h *AuthHandler) Login(c *gin.Context) {
-	var input struct {
-		IDToken string `json:"id_token"`
-	}
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 1<<20)
-	if err := DecodeJSON(c, &input); err != nil {
+	token, err := decodeIDToken(c)
+	if err != nil {
 		WriteError(c, err)
 		return
 	}
-	if strings.TrimSpace(input.IDToken) == "" {
-		WriteError(c, invalidInput("id_token is required."))
-		return
-	}
-	result, err := h.service.SignIn(c.Request.Context(), input.IDToken)
+	result, err := h.service.SignIn(c.Request.Context(), token)
 	if err != nil {
 		WriteError(c, err)
 		return
@@ -104,7 +98,7 @@ type pointResponse struct {
 
 func profileResponse(user domain.AuthUser) meResponse {
 	result := meResponse{ID: user.ID, Email: user.Email, Nickname: user.Nickname, RealName: user.RealName, DisplayName: user.DisplayName(),
-		DisplayIdentity: user.DisplayIdentity, HomeCampus: user.HomeCampus, IsVerified: true, ProfileCompleted: user.ProfileCompleted(),
+		DisplayIdentity: user.DisplayIdentity, HomeCampus: user.HomeCampus, IsVerified: user.Status != "deleted", ProfileCompleted: user.ProfileCompleted(),
 		ShareApproximateLocation: user.ShareApproximateLocation, NotificationsEnabled: user.NotificationsEnabled, AvailableToHelp: user.AvailableToHelp,
 		AvailableLocationID: user.AvailableLocationID}
 	if user.ApproximateLocation != nil {

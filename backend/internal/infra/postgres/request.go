@@ -17,10 +17,10 @@ func (r *requestRepository) LockActor(ctx context.Context, id int64) (domain.Aut
 
 const requestColumns = `r.id,r.requester_id,r.title,r.description,r.category,r.estimated_minutes,
 	r.meeting_details,r.status,r.input_hash,r.client_key,r.created_at,r.expires_at,
-	a.accepted_at,r.helper_done_at,r.completed_at,r.closed_at,r.disputed_from_status,r.notified_helper_count,
+	a.accepted_at,a.meeting_details,a.ended_at,r.helper_done_at,r.completed_at,r.closed_at,r.disputed_from_status,r.notified_helper_count,
 	l.id,l.code,l.campus,l.name,l.latitude,l.longitude,l.active,
-	u.nickname,u.real_name,u.display_identity,ur.average,ur.count,
-	h.id,h.nickname,h.real_name,h.display_identity,hr.average,coalesce(hr.count,0)`
+	u.nickname,u.real_name,u.display_identity,u.status,ur.average,ur.count,
+	h.id,h.nickname,h.real_name,h.display_identity,h.status,hr.average,coalesce(hr.count,0)`
 
 const requestJoins = `FROM requests r JOIN locations l ON l.id=r.location_id JOIN users u ON u.id=r.requester_id
 	LEFT JOIN request_assignments a ON a.request_id=r.id AND a.withdrawn_at IS NULL
@@ -37,18 +37,18 @@ func (r *requestRepository) FindByKey(ctx context.Context, userID int64, key str
 func scanRequest(row pgx.Row) (domain.HelpRequest, bool, error) {
 	var result domain.HelpRequest
 	var nickname, realName *string
-	var identity string
+	var identity, userStatus string
 	var helperID *int64
-	var helperNickname, helperRealName, helperIdentity *string
+	var helperNickname, helperRealName, helperIdentity, helperStatus *string
 	var helperAverage *float64
 	var helperCount int
 	err := row.Scan(
 		&result.ID, &result.RequesterID, &result.Input.Title, &result.Input.Description, &result.Input.Category, &result.Input.EstimatedMinutes,
 		&result.MeetingDetails, &result.Status, &result.InputHash, &result.ClientKey, &result.CreatedAt, &result.ExpiresAt,
-		&result.AcceptedAt, &result.HelperDoneAt, &result.CompletedAt, &result.ClosedAt, &result.DisputedFromStatus, &result.NotifiedHelperCount,
+		&result.AcceptedAt, &result.HelperMeetingDetails, &result.AssignmentEndedAt, &result.HelperDoneAt, &result.CompletedAt, &result.ClosedAt, &result.DisputedFromStatus, &result.NotifiedHelperCount,
 		&result.Location.ID, &result.Location.Code, &result.Location.Campus, &result.Location.Name, &result.Location.Position.Latitude, &result.Location.Position.Longitude, &result.Location.Active,
-		&nickname, &realName, &identity, &result.Requester.RatingAverage, &result.Requester.RatingCount,
-		&helperID, &helperNickname, &helperRealName, &helperIdentity, &helperAverage, &helperCount)
+		&nickname, &realName, &identity, &userStatus, &result.Requester.RatingAverage, &result.Requester.RatingCount,
+		&helperID, &helperNickname, &helperRealName, &helperIdentity, &helperStatus, &helperAverage, &helperCount)
 	if err == pgx.ErrNoRows {
 		return domain.HelpRequest{}, false, nil
 	}
@@ -56,10 +56,15 @@ func scanRequest(row pgx.Row) (domain.HelpRequest, bool, error) {
 		return domain.HelpRequest{}, false, err
 	}
 	result.Requester.ID = result.RequesterID
-	result.Requester.DisplayName = (domain.AuthUser{Nickname: nickname, RealName: realName, DisplayIdentity: identity}).DisplayName()
+	result.Requester.DisplayName = (domain.AuthUser{Nickname: nickname, RealName: realName, DisplayIdentity: identity, Status: userStatus}).DisplayName()
+	result.Requester.Deleted = userStatus == "deleted"
 	result.Input.LocationID = result.Location.ID
 	if helperID != nil && helperIdentity != nil {
-		result.Helper = &domain.PublicUser{ID: *helperID, DisplayName: (domain.AuthUser{Nickname: helperNickname, RealName: helperRealName, DisplayIdentity: *helperIdentity}).DisplayName(), RatingAverage: helperAverage, RatingCount: helperCount}
+		status := ""
+		if helperStatus != nil {
+			status = *helperStatus
+		}
+		result.Helper = &domain.PublicUser{ID: *helperID, DisplayName: (domain.AuthUser{Nickname: helperNickname, RealName: helperRealName, DisplayIdentity: *helperIdentity, Status: status}).DisplayName(), Deleted: status == "deleted", RatingAverage: helperAverage, RatingCount: helperCount}
 	}
 	return result, true, nil
 }
@@ -86,7 +91,7 @@ func (r *requestRepository) LockExpiredUnclaimed(ctx context.Context, userID int
 
 func (r *requestRepository) SaveState(ctx context.Context, state domain.RequestState, now time.Time) error {
 	_, err := r.tx.Exec(ctx, `UPDATE requests SET status=$2,point_state=$3,helper_done_at=$4,completed_at=$5,
-		closed_at=$6,disputed_from_status=$7,updated_at=$8 WHERE id=$1`, state.ID, state.Status, state.PointState, state.HelperDoneAt, state.CompletedAt, state.ClosedAt, state.DisputedFromStatus, now)
+		closed_at=$6,disputed_from_status=$7,updated_at=$8,moderation_hold=$9 WHERE id=$1`, state.ID, state.Status, state.PointState, state.HelperDoneAt, state.CompletedAt, state.ClosedAt, state.DisputedFromStatus, now, state.ModerationHold)
 	return err
 }
 

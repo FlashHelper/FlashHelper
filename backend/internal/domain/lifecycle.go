@@ -20,6 +20,7 @@ type RequestState struct {
 	ExpiresAt                           time.Time
 	HelperDoneAt, CompletedAt, ClosedAt *time.Time
 	DisputedFromStatus                  *string
+	ModerationHold                      bool
 }
 
 type Assignment struct {

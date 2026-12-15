@@ -114,6 +114,11 @@ func (s *Lifecycle) Act(ctx context.Context, session domain.Session, id int64, a
 	var result domain.HelpRequest
 	var outcome error
 	err := s.locked(ctx, session, id, func(repos Repositories, actor domain.AuthUser, state domain.RequestState, a *domain.Assignment, now time.Time) error {
+		if action == domain.AcceptRequest {
+			if err := checkActiveSession(actor, session); err != nil {
+				return err
+			}
+		}
 		if err := state.Authorize(action, actor.ID, a); err != nil {
 			return err
 		}
@@ -186,6 +191,9 @@ func (s *Lifecycle) Read(ctx context.Context, session domain.Session, id int64) 
 	var result domain.HelpRequest
 	var outcome error
 	err := s.locked(ctx, session, id, func(repos Repositories, actor domain.AuthUser, state domain.RequestState, a *domain.Assignment, now time.Time) error {
+		if actor.Status == "suspended" && actor.ID != state.RequesterID && (a == nil || a.HelperID != actor.ID) {
+			return domain.ParticipantForbidden()
+		}
 		blocked, err := repos.Lifecycle.HasBlockingReports(ctx, id)
 		if err != nil {
 			return err

@@ -63,7 +63,7 @@ func TestGoogleSignatureClaimsAndProviderErrors(t *testing.T) {
 		return raw
 	}
 	identity, err := g.Verify(context.Background(), sign(nil, key))
-	if err != nil || identity.Email != "student@hcmut.edu.vn" || len(identity.SubjectHash) != 64 || strings.Contains(identity.SubjectHash, "google-subject") {
+	if err != nil || identity.Email != "student@hcmut.edu.vn" || len(identity.SubjectHash) != 64 || strings.Contains(identity.SubjectHash, "google-subject") || !identity.IssuedAt.Equal(now.Add(-time.Minute)) {
 		t.Fatalf("verified identity: %v", err)
 	}
 	second, err := g.Verify(context.Background(), sign(func(c jwt.MapClaims) { c["email"] = "changed@hcmut.edu.vn"; c["aud"] = cfg.GoogleClientIDs[1] }, key))

@@ -59,7 +59,7 @@ func (s *Requests) Create(ctx context.Context, session domain.Session, key strin
 		if err != nil {
 			return err
 		}
-		if err := checkSession(actor, session); err != nil {
+		if err := checkActiveSession(actor, session); err != nil {
 			return err
 		}
 		now := s.now().UTC()

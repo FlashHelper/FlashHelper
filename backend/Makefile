@@ -13,6 +13,8 @@ build:
 	@go build -o ./bin/server.exe ./cmd/server
 	@go build -o ./bin/migrate.exe ./cmd/migrate
 	@go build -o ./bin/catalog.exe ./cmd/catalog
+	@go build -o ./bin/moderate.exe ./cmd/moderate
+	@go build -o ./bin/maintain.exe ./cmd/maintain
 
 catalog:
 	@go run ./cmd/catalog -file data/locations.json

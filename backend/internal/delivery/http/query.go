@@ -136,7 +136,11 @@ func (h *QueryHandler) Wallet(c *gin.Context) {
 }
 
 func publicUserView(u domain.PublicUser) publicUserResponse {
-	return publicUserResponse{ID: u.ID, DisplayName: u.DisplayName, IsVerified: true, RatingAverage: u.RatingAverage, RatingCount: u.RatingCount}
+	name := u.DisplayName
+	if u.Deleted {
+		name = "Tài khoản đã xóa"
+	}
+	return publicUserResponse{ID: u.ID, DisplayName: name, IsVerified: !u.Deleted, RatingAverage: u.RatingAverage, RatingCount: u.RatingCount}
 }
 
 func (h *QueryHandler) Contacts(c *gin.Context) {

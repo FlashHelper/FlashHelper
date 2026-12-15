@@ -46,7 +46,7 @@ func requestPost(router http.Handler, body string, keys ...string) *httptest.Res
 
 func TestCreateRequestHTTPValidationAndDefaults(t *testing.T) {
 	stub := &requestStub{}
-	router := NewRouter(&config.Config{}, NewAuthHandler(&authStub{session: domain.Session{UserID: 1}}, time.Now), NewProfileHandler(nil), NewRequestHandler(stub), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil))
+	router := NewRouter(&config.Config{}, NewAuthHandler(&authStub{session: domain.Session{UserID: 1}}, time.Now), NewProfileHandler(nil), NewRequestHandler(stub), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil), NewNotificationHandler(nil), NewReviewHandler(nil), NewReportHandler(nil), NewAccountHandler(nil))
 	valid := `{"title":"Borrow a calculator","location":{"location_id":10,"meeting_details":"Lobby"}}`
 	key := "request-key-000001"
 	for _, body := range []string{

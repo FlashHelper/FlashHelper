@@ -26,10 +26,10 @@ func (s *Chat) List(ctx context.Context, session domain.Session, requestID int64
 		if err := state.AuthorizeChat(actor.ID, a); err != nil {
 			return err
 		}
-		if state.ChatExpired(now) {
+		if a.ChatExpired(now) {
 			return nil
 		}
-		scope := domain.MessageScope{RequestID: requestID}
+		scope := domain.MessageScope{RequestID: requestID, Now: now}
 		if actor.ID != state.RequesterID {
 			scope.AssignmentID = &a.ID
 		}
@@ -55,7 +55,7 @@ func (s *Chat) Send(ctx context.Context, session domain.Session, requestID int64
 		if err := state.AuthorizeChat(actor.ID, a); err != nil {
 			return err
 		}
-		if state.ChatExpired(now) {
+		if a.ChatExpired(now) {
 			return requestConflict("CHAT_EXPIRED", "Chat content is no longer available after the retention deadline.")
 		}
 		hash := domain.MessageInputHash(requestID, a.ID, text)

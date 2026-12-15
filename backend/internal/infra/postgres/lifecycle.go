@@ -63,11 +63,11 @@ func (r *lifecycleRepository) LockUsers(ctx context.Context, ids []int64) ([]dom
 	return users, rows.Err()
 }
 
-const stateColumns = `r.id,r.requester_id,r.status,r.point_state,r.expires_at,r.helper_done_at,r.completed_at,r.closed_at,r.disputed_from_status`
+const stateColumns = `r.id,r.requester_id,r.status,r.point_state,r.expires_at,r.helper_done_at,r.completed_at,r.closed_at,r.disputed_from_status,r.moderation_hold`
 
 func scanState(row pgx.Row) (domain.RequestState, error) {
 	var s domain.RequestState
-	err := row.Scan(&s.ID, &s.RequesterID, &s.Status, &s.PointState, &s.ExpiresAt, &s.HelperDoneAt, &s.CompletedAt, &s.ClosedAt, &s.DisputedFromStatus)
+	err := row.Scan(&s.ID, &s.RequesterID, &s.Status, &s.PointState, &s.ExpiresAt, &s.HelperDoneAt, &s.CompletedAt, &s.ClosedAt, &s.DisputedFromStatus, &s.ModerationHold)
 	return s, err
 }
 
@@ -91,13 +91,14 @@ func (r *lifecycleRepository) LockAssignment(ctx context.Context, id int64) (*do
 
 func (r *lifecycleRepository) HasBlockingReports(ctx context.Context, id int64) (bool, error) {
 	var blocked bool
-	err := r.tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM reports WHERE request_id=$1 AND blocks_settlement AND status IN('open','under_review'))`, id).Scan(&blocked)
+	err := r.tx.QueryRow(ctx, `SELECT moderation_hold OR EXISTS(SELECT 1 FROM reports WHERE request_id=$1 AND blocks_settlement AND status IN('open','under_review')) FROM requests WHERE id=$1`, id).Scan(&blocked)
 	return blocked, err
 }
 
 func (r *lifecycleRepository) CreateAssignment(ctx context.Context, requestID, helperID int64, now time.Time) (domain.Assignment, error) {
 	a := domain.Assignment{RequestID: requestID, HelperID: helperID, AcceptedAt: now}
-	err := r.tx.QueryRow(ctx, `INSERT INTO request_assignments(request_id,helper_id,accepted_at)VALUES($1,$2,$3)RETURNING id`, requestID, helperID, now).Scan(&a.ID)
+	err := r.tx.QueryRow(ctx, `INSERT INTO request_assignments(request_id,helper_id,accepted_at,meeting_details)
+		SELECT id,$2,$3,meeting_details FROM requests WHERE id=$1 RETURNING id`, requestID, helperID, now).Scan(&a.ID)
 	return a, err
 }
 

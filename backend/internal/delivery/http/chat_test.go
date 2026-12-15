@@ -47,7 +47,7 @@ func chatPost(router http.Handler, path, body string, keys ...string) *httptest.
 
 func TestChatHTTPValidationAndMessageDTO(t *testing.T) {
 	stub := &chatStub{}
-	router := NewRouter(&config.Config{}, NewAuthHandler(&authStub{session: domain.Session{UserID: 1}}, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(stub))
+	router := NewRouter(&config.Config{}, NewAuthHandler(&authStub{session: domain.Session{UserID: 1}}, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(stub), NewNotificationHandler(nil), NewReviewHandler(nil), NewReportHandler(nil), NewAccountHandler(nil))
 	path := "/api/v1/requests/123/messages"
 	key := "message-key-000001"
 	for _, method := range []string{"GET", "POST"} {

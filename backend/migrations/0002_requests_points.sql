@@ -14,7 +14,8 @@ CREATE TABLE requests (
     status text NOT NULL DEFAULT 'open' CHECK (status IN (
         'open', 'in_progress', 'awaiting_confirmation', 'completed', 'cancelled', 'expired', 'disputed'
     )),
-    disputed_from_status text CHECK (disputed_from_status IN ('in_progress', 'awaiting_confirmation')),
+    disputed_from_status text CHECK (disputed_from_status IN ('open', 'in_progress', 'awaiting_confirmation')),
+    moderation_hold boolean NOT NULL DEFAULT false CHECK (NOT moderation_hold OR status = 'disputed'),
     point_state text NOT NULL DEFAULT 'held' CHECK (point_state IN ('held', 'refunded', 'paid')),
     reward_points integer NOT NULL DEFAULT 10 CHECK (reward_points = 10),
     notified_helper_count integer NOT NULL DEFAULT 0 CHECK (notified_helper_count >= 0),
@@ -61,11 +62,17 @@ CREATE TABLE request_assignments (
     accepted_at timestamptz NOT NULL DEFAULT now(),
     withdrawn_at timestamptz,
     ended_at timestamptz,
+    meeting_details varchar(300) CHECK (meeting_details IS NULL OR btrim(meeting_details) <> ''),
+    private_purged_at timestamptz,
     UNIQUE (id, request_id),
     CONSTRAINT chk_assignments_withdrawal CHECK (
         withdrawn_at IS NULL OR (ended_at IS NOT NULL AND withdrawn_at = ended_at)
     ),
-    CONSTRAINT chk_assignments_end CHECK (ended_at IS NULL OR ended_at >= accepted_at)
+    CONSTRAINT chk_assignments_end CHECK (ended_at IS NULL OR ended_at >= accepted_at),
+    CONSTRAINT chk_assignments_private_purge CHECK (
+        (private_purged_at IS NULL AND meeting_details IS NOT NULL)
+        OR (private_purged_at IS NOT NULL AND ended_at IS NOT NULL
+            AND private_purged_at >= ended_at + interval '24 hours' AND meeting_details IS NULL))
 );
 
 CREATE TABLE point_transactions (
@@ -100,6 +107,7 @@ CREATE TRIGGER trg_points_request_on_insert
     EXECUTE FUNCTION check_point_transaction_request();
 
 CREATE UNIQUE INDEX uq_assignment_current ON request_assignments (request_id) WHERE withdrawn_at IS NULL;
+CREATE INDEX ix_assignments_private_retention ON request_assignments (ended_at,request_id,id) WHERE ended_at IS NOT NULL AND private_purged_at IS NULL;
 CREATE UNIQUE INDEX uq_points_welcome ON point_transactions (user_id) WHERE type = 'welcome_bonus';
 CREATE UNIQUE INDEX uq_points_request_hold ON point_transactions (request_id) WHERE type = 'request_created';
 CREATE UNIQUE INDEX uq_points_request_settlement ON point_transactions (request_id)
@@ -115,4 +123,4 @@ CREATE INDEX ix_assignments_request ON request_assignments (request_id);
 CREATE INDEX ix_points_user ON point_transactions (user_id, created_at DESC, id DESC);
 CREATE INDEX ix_points_request ON point_transactions (request_id);
 
-COMMENT ON TABLE point_transactions IS 'Append-only during account lifetime; no per-event correction/deletion. Purge deleted accounts as a whole.';
+COMMENT ON TABLE point_transactions IS 'Append-only business history. Account deletion retains the minimal user reference and ledger; MVP maintenance never deletes ledger events.';

@@ -51,7 +51,7 @@ CREATE TABLE users (
     ),
     CONSTRAINT chk_users_deleted CHECK (
         (status = 'deleted' AND deleted_at IS NOT NULL AND email IS NULL
-            AND real_name IS NULL AND available_location_id IS NULL
+            AND nickname IS NULL AND real_name IS NULL AND home_campus IS NULL AND role = 'user' AND available_location_id IS NULL
             AND NOT available_to_help AND NOT share_approximate_location)
         OR (status <> 'deleted' AND deleted_at IS NULL)
     )
@@ -59,6 +59,8 @@ CREATE TABLE users (
 
 CREATE INDEX ix_locations_campus_active ON locations (campus, active);
 CREATE INDEX ix_users_available_location ON users (available_location_id) WHERE available_location_id IS NOT NULL;
+CREATE INDEX ix_users_deleted_subject_retention ON users (deleted_at,id) WHERE status='deleted' AND google_subject_hash IS NOT NULL;
+CREATE INDEX ix_users_location_retention ON users (location_updated_at,id) WHERE location_updated_at IS NOT NULL;
 CREATE INDEX ix_users_nearby ON users (available_location_id, location_updated_at)
     WHERE status = 'active' AND available_to_help
         AND share_approximate_location AND notifications_enabled;

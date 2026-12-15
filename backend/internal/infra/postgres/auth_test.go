@@ -99,6 +99,12 @@ func TestIntegrationGoogleSignInAndLogout(t *testing.T) {
 			}
 		}
 		denied := usecase.NewAuth(googleIdentity{item}, tokens, users, transactions, time.Now)
+		if item.SubjectHash == "three" {
+			if _, err := denied.SignIn(ctx, "verified"); err != nil {
+				t.Fatal("suspended account could not sign in for retained work", err)
+			}
+			continue
+		}
 		if _, err := denied.SignIn(ctx, "verified"); err == nil {
 			t.Fatal("inactive account signed in")
 		}

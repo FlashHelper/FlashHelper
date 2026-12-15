@@ -122,7 +122,14 @@ func TestAuthSignInAndRevocation(t *testing.T) {
 	if _, err := auth.Authenticate(ctx, third.AccessToken); err != nil {
 		t.Fatal("new session rejected")
 	}
-	for _, status := range []string{"suspended", "deleted"} {
+	store.user.Status = "suspended"
+	if _, err := auth.SignIn(ctx, "token"); err != nil {
+		t.Fatal("suspended account cannot obtain a restricted session", err)
+	}
+	if _, err := auth.Authenticate(ctx, third.AccessToken); err != nil {
+		t.Fatal("suspended account cannot authenticate for retained work", err)
+	}
+	for _, status := range []string{"deleted"} {
 		store.user.Status = status
 		if _, err := auth.SignIn(ctx, "token"); err == nil {
 			t.Fatalf("%s account signed in", status)

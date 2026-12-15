@@ -3,8 +3,7 @@ info:
   title: FlashHelper MVP API
   version: 0.2.0
   description: 'Target API contract for FlashHelper React Native + Go/Gin + PostgreSQL. This is a design contract,
-    not a declaration that the current CRUD scaffold implements these endpoints. REQUIRE.md records product decisions;
-    DRAFTDB.md maps Figma screens to API/use cases/data.
+    not a declaration of implementation coverage. This file is the canonical target API contract.
 
 
     Google sign-in replaces OTP/password authentication. The server validates Google ID tokens (signature, audience,
@@ -12,6 +11,11 @@ info:
     and issues a one-hour FlashHelper access JWT. No application refresh token. Each authenticated call checks account
     status and token_version; logout revokes all FlashHelper sessions for that account. Verification means email
     access, not current student status or legal identity.
+
+    Suspended accounts may sign in and access their retained history, report issues and coordinate/finish existing
+    assignments under normal participant/state rules. They cannot create or accept new requests, update profiles,
+    create reviews or browse nearby; requests from suspended owners are excluded from nearby. Suspension and release
+    revoke prior sessions, never automatically settle requests, and last until an independent moderator lifts suspension.
 
 
     Use snake_case JSON, positive integer IDs and RFC3339 UTC timestamps. One account can request and provide help.
@@ -36,7 +40,9 @@ info:
 
     Only authorized participants receive private meeting_details. Helpers who withdrew lose private request/chat
     access. Messages belong to individual assignments; a new helper cannot see prior assignments. Chat and meeting
-    details stop being returned 24 hours after terminal closure and are purged by a worker. Reports may retain a
+    details are scoped to assignments. Chat and assignment meeting-details snapshots stop being returned at ended_at
+    +24 hours and are purged by maintenance. The request copy remains during the active lifecycle and expires at
+    closed_at +24 hours regardless of assignment history. Reports may retain a
     separate minimal evidence snapshot for 180 days after resolution. PublicUser never exposes email or an unselected
     real name.
 
@@ -78,7 +84,10 @@ paths:
       operationId: signInWithGoogle
       security: []
       description: Validate Google token signature, aud, iss, exp, email_verified, exact hcmut.edu.vn email domain
-        and hd claim. Reject invalid tokens with 401 and ineligible/suspended/deleted accounts with 403. Create
+        and hd claim. Reject invalid tokens with 401 and ineligible accounts with 403. A deleted subject still within
+        deleted_at +180 days returns 409 ACCOUNT_RECENTLY_DELETED. At or after that deadline, retire the old HMAC and
+        create a fresh user rather than restoring any old ID, role, points or data, even if maintenance is late. Suspended accounts
+        receive a restricted session for retained history, reports and existing coordination. Create
         an account and award 50 welcome points atomically only once. No separate OTP challenge. A complete profile
         is required to create or accept requests. Email assigned to another Google subject returns 409; accounts are never merged by email.
       requestBody:
@@ -180,12 +189,21 @@ paths:
       - Profile
       summary: Delete my account
       operationId: deleteMe
-      description: Reauthenticate using a recent Google ID token for the same subject. Return 409 ACTIVE_REQUESTS_EXIST
+      description: Require an explicit client Google reauthentication step and a verified Google ID token for the same
+        subject HMAC with iat no more than five minutes old and not in the future. An existing application JWT alone
+        is insufficient; stale/mismatched proof returns 401 REAUTHENTICATION_REQUIRED. Return 409 ACTIVE_REQUESTS_EXIST
         while the account is a requester/current helper on any open, in_progress, awaiting_confirmation or disputed
-        request. Otherwise mark deleted, revoke tokens, remove email/name/location, delete notifications and authored
-        reviews, and keep only pseudonymous records required for ledger/history retention. Freeze remaining points.
-        Keep subject HMAC for 180 days; after that a later registration is a new account. See DRAFTDB.md for retention
-        and hard-delete rules.
+        request, including moderator holds. Otherwise mark deleted, set deleted_at, increment token_version, revoke
+        all sessions, remove email/nickname/real name/campus/location, delete owned notifications and authored reviews,
+        revoke moderator role, set the public is_verified projection to false and freeze remaining points. Never restore
+        a deleted account or transfer old points/IDs to a new registration. Keep only the minimal user tombstone and
+        business records needed for other participants, ledger/history and FKs; do not hard-delete user rows in this MVP.
+        Keep subject HMAC (never raw Google sub) for 180 days; registration during the window returns 409
+        ACCOUNT_RECENTLY_DELETED, after it a registration is a new account. No notification age-based retention or
+        automatic deletion of reports/requests/assignments/ledger/audit. No query parameters or additional body fields.
+        Account status, active-request check and cleanup are atomic and serialized with create/accept and notification
+        creation. Public deletion/privacy/support information lives on the separately configured Landing Page; unresolved
+        active-work deletion requests may be escalated through its support email for manual P07 processing.
       requestBody:
         required: true
         content:
@@ -296,7 +314,7 @@ paths:
         Resolve eligible expired unclaimed open requests/refunds in the matching scope before applying the requested
         status filter or pagination. total and items use the same statement snapshot and filters; an empty page still
         returns the full matching total. Requested and helped omit distance_m. Nonparticipants never receive
-        meeting_details or notified_helper_count; retained helpers lose meeting_details at closed_at +24h.
+        meeting_details or notified_helper_count; helpers receive only their own assignment snapshot, hidden at ended_at +24h.
         Invalid, empty, repeated or unsupported query parameters return 400. If the expiry owner set changes while
         acquiring ordered user locks, return 409 QUERY_CHANGED and reload rather than locking more users out of order.
         No continuous GPS or exact meeting instructions for nonparticipants.
@@ -423,7 +441,8 @@ paths:
       description: Active signed-in users may view others unexpired open requests with public catalog locations.
         After acceptance/closure/dispute only requester and assigned/retained helper may view private request details.
         Withdrawn helpers lose access. Return timestamps for UI progress and requester-only notified_helper_count.
-        Private meeting_details is omitted after terminal closed_at + 24 hours even if the purge worker is late.
+        Requester meeting_details uses the request copy until closed_at +24 hours. Helpers receive only their current/retained
+        assignment snapshot until ended_at +24 hours. These access deadlines apply even if maintenance is late.
         Resolve open-request expiry/refund before returning a stale open state. Invalid IDs or unsupported query
         parameters return 400. If participants change while acquiring ordered locks, return 409 REQUEST_CHANGED
         and reload. Once expiry makes a request private, a nonparticipant receives 403 after expiry/refund commits.
@@ -555,7 +574,7 @@ paths:
         end current assignment, and credit helper 10 exactly once with ledger and notifications. No extra requester
         deduction. Notify the helper with generic request_completed and points_received events if notifications
         are enabled. Retry completed returns current result without repeating effects. Retain the final helper for
-        history/access; omit meeting_details at closed_at +24h. Disputed or active blocking reports require moderator
+        history/access; omit helper meeting_details at the assignment's ended_at +24h and requester details at closed_at +24h. Disputed or active blocking reports require moderator
         resolution, not this action. Nonempty bodies and invalid IDs return 400; no Idempotency-Key required.
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -618,8 +637,10 @@ paths:
       operationId: listMessages
       description: Requester and current/retained helper only; no helper assigned returns 403. Requester may see
         messages across all assignments, helper only its current/retained assignment. Withdrawn helper has no access.
-        Newest first then ID; total counts authorized messages before pagination. After terminal closed_at +24h
-        return an empty items list and total 0 even if physical purge is late; never restore purged chat from report
+        Newest first then ID; total counts authorized, unexpired assignment messages before pagination. Filter every
+        assignment at its ended_at +24h deadline, including withdrawn assignments in requester history, even while
+        another assignment is active. When all authorized messages have expired return items=[] and total=0 even
+        if physical purge is late; never restore purged chat from report
         evidence. Invalid IDs/pagination and unsupported, empty or repeated query parameters return 400. If participants
         change while acquiring ordered locks, return 409 REQUEST_CHANGED and reload. An empty page still returns
         the full count of messages visible to the caller.
@@ -660,7 +681,7 @@ paths:
         current assignment_id and exact text in stable field order. A reused sender/key for another request, assignment
         or text returns 409 IDEMPOTENCY_CONFLICT, even when the requester can still list the older assignment.
         Check current participant access and retention before replay. Accessible retries may return their existing
-        message with 201 in disputed/closed states before closed_at +24h, without new writes or notifications.
+        message with 201 in disputed/closed states before the assignment's ended_at +24h, without new writes or notifications.
         New messages in disputed/closed or blocked requests return 409 CHAT_READ_ONLY; after retention any send/replay
         returns 409 CHAT_EXPIRED for otherwise authorized participants. A withdrawn helper receives 403. No query
         parameters are accepted. Participant changes during locking return 409 REQUEST_CHANGED.
@@ -704,7 +725,22 @@ paths:
         suspension from merely filing a report. A trusted moderator resolves/dismisses reports and may settle/restore
         an active request or suspend a confirmed serious violator. Reports on terminal requests do not reopen settled
         points. Any evidence snapshot is selected/validated by the server and expires 180 days after resolution;
-        it is separate from chat retention.
+        it is separate from chat retention. Without evidence, requester uses the current/retained assignment or
+        latest assignment if none is retained; helper uses its most recent assignment. A requester with no assignment
+        may report without blocking settlement. Only current-assignment participants may auto-block, using no_show in
+        in_progress, or missing_confirmation from the helper in awaiting_confirmation; evaluate additional reports
+        against disputed_from_status without overwriting it. Other reasons do not auto-block.
+        Normalize reason CRLF/CR to LF, trim outer whitespace and apply NFC before validation/hash; require 1..1000
+        Unicode characters, valid UTF-8 and no NUL. Reject null, duplicate JSON keys and unknown fields. message_ids
+        is an optional set of at most 20 distinct positive safe IDs; omission equals [], null is rejected and order
+        does not affect hashing. All selected messages must belong to one assignment in this request and remain
+        readable by the caller at creation, including the 24-hour chat deadline. Snapshot only selected ID, assignment,
+        sender ID, text and timestamp. Hash request_id, server-derived assignment_id, reason_code, canonical reason
+        and sorted message_ids. Replay checks the session and historical participation and returns the retained own
+        report with 201; it never recaptures evidence or restores chat. Different input/request with the same actor/key
+        returns 409 IDEMPOTENCY_CONFLICT. New evidence after chat expiry returns 409 CHAT_EXPIRED; missing messages
+        return 404 and messages outside caller scope return 403. No query parameters. Participant changes while locking
+        return 409 REQUEST_CHANGED. No automatic suspension or points adjustment merely for reporting.
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -739,7 +775,18 @@ paths:
       summary: List reports I submitted for this request
       operationId: listMyRequestReports
       description: Only return the callers reports; a former helper may read its own report status without regaining
-        private request or chat access. Never return another reporters identity/evidence. Moderator tooling is internal.
+        private request or chat access. Never return another reporters identity/evidence. Newest first then ID;
+        total and page share one statement snapshot, including empty pages. Invalid IDs/pagination or unsupported,
+        empty or repeated query parameters return 400; participant changes while locking return 409 REQUEST_CHANGED.
+        Moderator tooling requires a current active DB moderator role and verified JWT read from stdin; no self-cases.
+        hold/release-hold require a reason and audit, at most one active hold per request and no automatic expiry.
+        Hold and blocking reports are independent. dismiss closes only the selected report; resolve closes it without
+        settlement and may be followed by a later complete/cancel without changing its resolution timestamp or evidence
+        deadline. Restore disputed_from_status only when no blockers remain and points are still held. complete/cancel
+        may resolve a selected report and settle in the same transaction only when no other report or hold blocks;
+        complete credits helper 10, cancel refunds requester 10, never twice. Permission checks, report/request state,
+        wallet, ledger, notification and audit changes are atomic. Evidence reads are audited and moderator-only;
+        unresolved reports/evidence are never automatically closed or purged. Evidence expires 180 days after resolution.
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/Limit'
@@ -751,12 +798,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReportList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/ServerError'
   /notifications:
@@ -779,6 +830,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/NotificationList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -849,7 +902,9 @@ paths:
       summary: List reviews for a completed request
       operationId: listRequestReviews
       description: Requester and retained helper of a completed request only. Public profiles expose aggregate rating/count,
-        not feedback text.
+        not feedback text. Return the final assignment's retained reviews, newest first then ID. No query parameters
+        are accepted; invalid IDs or query parameters return 400. Participant changes during ordered locking return
+        409 REQUEST_CHANGED.
       parameters:
       - &id001
         $ref: '#/components/parameters/RequestId'
@@ -860,6 +915,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReviewList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -878,7 +935,15 @@ paths:
       description: Only the requester and retained final helper on a completed request may review each other, once
         per reviewer/assignment. Derive reviewee server-side. No review for withdrawn, cancelled, expired or disputed
         participation. Idempotency-Key required; replay same input, conflict for changed input or another review
-        from the same reviewer. No edits in MVP.
+        from the same reviewer. No edits in MVP. Normalize feedback_text by converting CRLF/CR to LF, trimming outer
+        whitespace and applying NFC before validation and hashing; reject NUL and invalid UTF-8. Omission defaults
+        to an empty string; null, duplicate JSON keys and fields outside ReviewInput are rejected. Hash request_id,
+        server-derived final assignment_id, rating and normalized feedback_text in stable field order. Reusing an
+        actor/key for another input, request or assignment returns 409 IDEMPOTENCY_CONFLICT; a second review for the
+        same reviewer/assignment with a new key returns 409 REVIEW_ALREADY_EXISTS. Check session, completed state
+        and final-participant access before replay; return 201 with current display names and retained rating aggregates,
+        without creating another review. No query parameters are accepted. Participant changes during locking return
+        409 REQUEST_CHANGED.
       parameters:
       - *id001
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -983,7 +1048,7 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     Forbidden:
-      description: The account is ineligible, suspended or deleted, or the caller is not allowed to perform this action.
+      description: The account is deleted/ineligible, suspension disallows this particular action, or the caller lacks permission.
       content:
         application/json:
           schema:
@@ -996,7 +1061,8 @@ components:
             $ref: '#/components/schemas/Error'
     Conflict:
       description: The state disallows this action, another helper won, points are insufficient, active requests
-        prevent deletion, an email belongs to another identity, or an idempotency/review key conflicts.
+        prevent deletion, an email belongs to another identity, a deleted Google subject is inside its 180-day cooldown
+        (ACCOUNT_RECENTLY_DELETED), or an idempotency/review key conflicts.
       content:
         application/json:
           schema:
@@ -1090,11 +1156,11 @@ components:
         display_name:
           type: string
           example: Orange Cat
-          description: Name resolved according to the user's identity display preference.
+          description: Name resolved according to the user's identity display preference; deleted users always display Tài khoản đã xóa.
         is_verified:
           type: boolean
           example: true
-          description: Backend confirms an eligible Google HCMUT email, not current enrollment or legal identity.
+          description: Backend confirms an eligible Google HCMUT email, not current enrollment or legal identity. False for a deleted user; no old identity is returned.
         rating_average:
           type: number
           minimum: 1
@@ -1321,13 +1387,14 @@ components:
           type: string
           example: Room 302, lobby near the elevator.
           description: Private instructions for requester and current/retained helper only; requester may view before
-            acceptance. Omitted for everyone after closed_at +24 hours.
+            acceptance. Requester sees the request copy until closed_at +24 hours; helper sees only its assignment
+            snapshot until ended_at +24 hours. Purging an older assignment never removes a current assignment's details.
         location_id:
           type: integer
           format: int64
           minimum: 1
       description: Public catalog label/centroid. Private meeting_details is included only for the requester or
-        assigned/retained helper and omitted after closed_at + 24 hours. No exact coordinates are stored.
+        assigned/retained helper, subject to the request/assignment-specific retention deadline. No exact coordinates are stored.
     CreateRequest:
       type: object
       required:
@@ -1470,6 +1537,7 @@ components:
           type: string
           nullable: true
           enum:
+          - open
           - in_progress
           - awaiting_confirmation
           description: Previous state when an active dispute blocks settlement, otherwise null.
@@ -1553,6 +1621,8 @@ components:
           format: int64
           minimum: 1
           example: 1
+          nullable: true
+          description: Null when the related request has been deleted; notification history is retained.
         read_at:
           type: string
           format: date-time
@@ -1831,6 +1901,9 @@ components:
           type: string
           maxLength: 1000
           default: ''
+          description: Optional feedback, normalized CRLF/CR to LF, outer whitespace trimmed and NFC applied before
+            validation and hashing. At most 1000 Unicode characters after normalization; empty is allowed, null,
+            NUL and invalid UTF-8 are rejected.
     Review:
       type: object
       required:

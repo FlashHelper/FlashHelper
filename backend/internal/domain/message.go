@@ -20,6 +20,7 @@ type MessageList struct {
 	Total int
 }
 type MessageScope struct {
+	Now          time.Time
 	RequestID    int64
 	AssignmentID *int64
 }
@@ -50,8 +51,8 @@ func (r RequestState) AuthorizeChat(actor int64, a *Assignment) error {
 	}
 	return nil
 }
-func (r RequestState) ChatExpired(now time.Time) bool {
-	return r.ClosedAt != nil && !now.Before(r.ClosedAt.Add(PrivateRequestLifetime))
+func (a Assignment) ChatExpired(now time.Time) bool {
+	return a.EndedAt != nil && !now.Before(a.EndedAt.Add(PrivateRequestLifetime))
 }
 func (r RequestState) CanSendChat(a *Assignment, blocked bool) bool {
 	return !blocked && a != nil && a.EndedAt == nil && (r.Status == "in_progress" || r.Status == "awaiting_confirmation")

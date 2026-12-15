@@ -15,6 +15,7 @@ type NotificationWriter interface {
 // Add repositories when a use case needs them, not before.
 type Repositories struct {
 	Notifications       NotificationWriter
+	NotificationInbox   NotificationInbox
 	Users               AuthUsers
 	Profiles            ProfileUsers
 	Catalog             CatalogRepository
@@ -24,6 +25,11 @@ type Repositories struct {
 	Lifecycle           LifecycleRepository
 	Queries             QueryRepository
 	Messages            MessageRepository
+	Reviews             ReviewRepository
+	Reports             ReportRepository
+	Moderation          ModerationRepository
+	Accounts            AccountRepository
+	Maintenance         MaintenanceRepository
 }
 
 type Transactor interface {

@@ -45,7 +45,7 @@ func authRequest(router http.Handler, method, path, body string) *httptest.Respo
 func TestLoginContractAndErrors(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	stub := &authStub{}
-	router := NewRouter(&config.Config{}, NewAuthHandler(stub, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil))
+	router := NewRouter(&config.Config{}, NewAuthHandler(stub, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil), NewNotificationHandler(nil), NewReviewHandler(nil), NewReportHandler(nil), NewAccountHandler(nil))
 	for _, body := range []string{`{}`, `{"id_token":" "}`, `{"id_token":"token","email":"spoof@hcmut.edu.vn"}`, `null`} {
 		if response := authRequest(router, "POST", "/api/v1/auth/google", body); response.Code != 400 {
 			t.Fatalf("invalid body: %d", response.Code)
@@ -91,9 +91,31 @@ func TestLoginContractAndErrors(t *testing.T) {
 	}
 }
 
+func TestLoginRejectsCaseAliasesAndAmbiguousJSON(t *testing.T) {
+	stub := &authStub{}
+	router := NewRouter(&config.Config{}, NewAuthHandler(stub, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil), NewNotificationHandler(nil), NewReviewHandler(nil), NewReportHandler(nil), NewAccountHandler(nil))
+	for _, body := range []string{
+		`{"ID_TOKEN":"token"}`, `{"Id_token":"token"}`, `{"id_Token":"token"}`,
+		`{"id_token":"token","ID_TOKEN":"other"}`, `{"id_token":null}`, `{"id_token":123}`,
+		`{"id_token":"token","\u0069d_token":"other"}`, `{"id_token":"token"} {}`,
+	} {
+		response := authRequest(router, "POST", "/api/v1/auth/google", body)
+		var result ErrorResponse
+		if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil || response.Code != 400 || result.Code != "INVALID_INPUT" {
+			t.Fatalf("invalid login body accepted: %s: %d %s", body, response.Code, response.Body.String())
+		}
+	}
+	if stub.calls != 0 {
+		t.Fatal("invalid login body reached authentication")
+	}
+	if response := authRequest(router, "POST", "/api/v1/auth/google", `{"\u0069d_token":"token"}`); response.Code != 200 || stub.calls != 1 {
+		t.Fatal("valid escaped property name rejected")
+	}
+}
+
 func TestLogoutRequiresSession(t *testing.T) {
 	stub := &authStub{session: domain.Session{UserID: 1}}
-	router := NewRouter(&config.Config{}, NewAuthHandler(stub, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil))
+	router := NewRouter(&config.Config{}, NewAuthHandler(stub, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil), NewNotificationHandler(nil), NewReviewHandler(nil), NewReportHandler(nil), NewAccountHandler(nil))
 	if response := authRequest(router, "POST", "/api/v1/auth/logout", ""); response.Code != 401 {
 		t.Fatal("anonymous logout accepted")
 	}
@@ -120,7 +142,7 @@ func TestLoginRateLimitAndTrustedProxies(t *testing.T) {
 			cfg.TrustedProxies = []string{"192.0.2.1"}
 		}
 		stub := &authStub{}
-		router := NewRouter(cfg, NewAuthHandler(stub, func() time.Time { return now }), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil))
+		router := NewRouter(cfg, NewAuthHandler(stub, func() time.Time { return now }), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil), NewNotificationHandler(nil), NewReviewHandler(nil), NewReportHandler(nil), NewAccountHandler(nil))
 		for i := range 11 {
 			request := httptest.NewRequest("POST", "/api/v1/auth/google", strings.NewReader(`{}`))
 			request.Header.Set("Content-Type", "application/json")

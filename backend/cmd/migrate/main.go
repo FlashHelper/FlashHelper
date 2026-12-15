@@ -29,7 +29,6 @@ func execute() error {
 	if flag.NArg() != 1 || (flag.Arg(0) != "up" && flag.Arg(0) != "status") {
 		return fmt.Errorf("usage: migrate [-timeout 2m] up|status")
 	}
-	_ = godotenv.Load()
 	dsn, err := databaseURL()
 	if err != nil {
 		return err
@@ -63,5 +62,8 @@ func execute() error {
 }
 
 func databaseURL() (string, error) {
+	if err := godotenv.Load(); err != nil && !os.IsNotExist(err) {
+		return "", fmt.Errorf("read .env: invalid or unreadable configuration")
+	}
 	return config.DatabaseURL("MIGRATION_DATABASE_URL")
 }

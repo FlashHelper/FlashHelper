@@ -7,6 +7,7 @@ import (
 	"mime"
 	"net/url"
 	"strconv"
+	"strings"
 	"unicode/utf8"
 
 	"FlashHelper/internal/domain"
@@ -18,7 +19,8 @@ func invalidInput(message string) error {
 	return &domain.Error{Kind: domain.InvalidInput, Code: "INVALID_INPUT", Message: message}
 }
 
-func DecodeJSON(c *gin.Context, target any) error {
+// DecodeJSON validates JSON syntax. Handlers validate exact field names and types.
+func DecodeJSON(c *gin.Context, target *map[string]json.RawMessage) error {
 	mediaType, _, err := mime.ParseMediaType(c.GetHeader("Content-Type"))
 	if err != nil || mediaType != "application/json" {
 		return invalidInput("Content-Type must be application/json.")
@@ -35,11 +37,22 @@ func DecodeJSON(c *gin.Context, target any) error {
 		return invalidInput("JSON must use valid UTF-8 and contain no duplicate object keys.")
 	}
 	decoder = json.NewDecoder(bytes.NewReader(body))
-	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil {
-		return invalidInput("Invalid JSON body or unknown fields.")
+		return invalidInput("Invalid JSON body.")
 	}
 	return nil
+}
+
+func decodeIDToken(c *gin.Context) (string, error) {
+	var fields map[string]json.RawMessage
+	if err := DecodeJSON(c, &fields); err != nil {
+		return "", err
+	}
+	var token *string
+	if len(fields) != 1 || fields["id_token"] == nil || json.Unmarshal(fields["id_token"], &token) != nil || token == nil || strings.TrimSpace(*token) == "" {
+		return "", invalidInput("Supply only the required id_token string.")
+	}
+	return *token, nil
 }
 
 func checkJSONKeys(decoder *json.Decoder) error {

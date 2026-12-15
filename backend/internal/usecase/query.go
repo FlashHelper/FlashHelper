@@ -75,6 +75,9 @@ func (s *Queries) List(ctx context.Context, session domain.Session, filter domai
 		if err := checkSession(actor, session); err != nil {
 			return err
 		}
+		if filter.Scope == "nearby" && actor.Status != "active" {
+			return domain.AccountForbidden()
+		}
 		now := s.now().UTC()
 		if filter.Scope == "nearby" {
 			reference, err = repos.Catalog.FindActiveByID(ctx, filter.LocationID)

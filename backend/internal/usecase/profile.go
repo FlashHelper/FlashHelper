@@ -44,7 +44,7 @@ func (s *Profiles) Get(ctx context.Context, session domain.Session) (domain.Auth
 	if err := checkSession(u, session); err != nil {
 		return domain.AuthUser{}, err
 	}
-	return u, nil
+	return u.WithoutExpiredLocation(s.now().UTC()), nil
 }
 
 func (s *Profiles) Patch(ctx context.Context, session domain.Session, patch domain.ProfilePatch) (domain.AuthUser, error) {
@@ -57,10 +57,11 @@ func (s *Profiles) Patch(ctx context.Context, session domain.Session, patch doma
 		if err != nil {
 			return err
 		}
-		if err := checkSession(u, session); err != nil {
+		if err := checkActiveSession(u, session); err != nil {
 			return err
 		}
 		now := s.now().UTC()
+		u = u.WithoutExpiredLocation(now)
 		u, err = u.PatchProfile(patch, now)
 		if err != nil {
 			return err

@@ -35,7 +35,7 @@ func requestScopeSQL(f domain.RequestFilter) string {
 	case "helped":
 		return `EXISTS(SELECT 1 FROM request_assignments a WHERE a.request_id=r.id AND a.helper_id=q.actor_id AND a.withdrawn_at IS NULL)`
 	default:
-		return `r.requester_id<>q.actor_id AND l.campus=q.campus AND ` + centroidDistanceSQL("q.latitude", "q.longitude") + `<=q.radius`
+		return `r.requester_id<>q.actor_id AND EXISTS(SELECT 1 FROM users owner WHERE owner.id=r.requester_id AND owner.status='active') AND l.campus=q.campus AND ` + centroidDistanceSQL("q.latitude", "q.longitude") + `<=q.radius`
 	}
 }
 
@@ -121,7 +121,7 @@ func (r *queryRepository) ListRequests(ctx context.Context, actor int64, f domai
 		where += ` AND r.status='open' AND r.expires_at>q.now`
 	}
 	// Column aliases in the page CTE keep the existing request scanner reusable.
-	columnNames := []string{"id", "requester_id", "title", "description", "category", "estimated_minutes", "meeting_details", "status", "input_hash", "client_key", "created_at", "expires_at", "accepted_at", "helper_done_at", "completed_at", "closed_at", "disputed_from_status", "notified_helper_count", "location_id", "location_code", "campus", "location_name", "latitude", "longitude", "location_active", "nickname", "real_name", "display_identity", "rating_average", "rating_count", "helper_id", "helper_nickname", "helper_real_name", "helper_display_identity", "helper_rating_average", "helper_rating_count", "distance_m"}
+	columnNames := []string{"id", "requester_id", "title", "description", "category", "estimated_minutes", "meeting_details", "status", "input_hash", "client_key", "created_at", "expires_at", "accepted_at", "helper_meeting_details", "assignment_ended_at", "helper_done_at", "completed_at", "closed_at", "disputed_from_status", "notified_helper_count", "location_id", "location_code", "campus", "location_name", "latitude", "longitude", "location_active", "nickname", "real_name", "display_identity", "requester_status", "rating_average", "rating_count", "helper_id", "helper_nickname", "helper_real_name", "helper_display_identity", "helper_status", "helper_rating_average", "helper_rating_count", "distance_m"}
 	query := `WITH parameters AS (` + queryInputSQL + `),filtered AS MATERIALIZED (SELECT r.id,r.created_at,` + distance + ` AS distance_m FROM requests r JOIN locations l ON l.id=r.location_id CROSS JOIN parameters q WHERE ` + where + `),
 		paged AS (SELECT r.id,r.created_at,r.distance_m FROM filtered r ORDER BY ` + order + ` LIMIT $9 OFFSET $10),
 		page_data(` + strings.Join(columnNames, ",") + `) AS (SELECT ` + requestColumns + `,paged.distance_m ` + requestJoins + ` JOIN paged ON paged.id=r.id),
@@ -184,7 +184,7 @@ func (r *queryRepository) Contacts(ctx context.Context, actor int64, page domain
 		peers AS(SELECT peer,max(accepted_at)AS latest FROM related WHERE peer<>$1 GROUP BY peer),
 		paged AS(SELECT * FROM peers ORDER BY latest DESC,peer DESC LIMIT $2 OFFSET $3),
 		total AS(SELECT count(*)AS count FROM peers)
-		SELECT total.count,u.id,u.nickname,u.real_name,u.display_identity,ratings.average,ratings.count
+		SELECT total.count,u.id,u.nickname,u.real_name,u.display_identity,u.status,ratings.average,ratings.count
 		FROM total LEFT JOIN paged ON true LEFT JOIN users u ON u.id=paged.peer
 		LEFT JOIN LATERAL(SELECT avg(rating)::float8 AS average,count(*)AS count FROM reviews WHERE reviewee_id=u.id)ratings ON true
 		ORDER BY paged.latest DESC,paged.peer DESC`, actor, page.Limit, page.Offset)
@@ -205,10 +205,10 @@ func (r *queryRepository) Contacts(ctx context.Context, actor int64, page domain
 		var user domain.AuthUser
 		var avg *float64
 		var count int
-		if err := rows.Scan(&result.Total, &user.ID, &user.Nickname, &user.RealName, &user.DisplayIdentity, &avg, &count); err != nil {
+		if err := rows.Scan(&result.Total, &user.ID, &user.Nickname, &user.RealName, &user.DisplayIdentity, &user.Status, &avg, &count); err != nil {
 			return result, err
 		}
-		result.Items = append(result.Items, domain.PublicUser{ID: user.ID, DisplayName: user.DisplayName(), RatingAverage: avg, RatingCount: count})
+		result.Items = append(result.Items, domain.PublicUser{ID: user.ID, DisplayName: user.DisplayName(), Deleted: user.Status == "deleted", RatingAverage: avg, RatingCount: count})
 	}
 	return result, rows.Err()
 }

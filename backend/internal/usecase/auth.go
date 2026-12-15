@@ -54,7 +54,10 @@ func (a *Auth) SignIn(ctx context.Context, raw string) (AuthSession, error) {
 		if err != nil {
 			return err
 		}
-		if user.Status != "active" {
+		if user.Status == "deleted" {
+			return domain.RecentlyDeleted()
+		}
+		if user.Status != "active" && user.Status != "suspended" {
 			return domain.AccountForbidden()
 		}
 		if created {
@@ -72,7 +75,7 @@ func (a *Auth) SignIn(ctx context.Context, raw string) (AuthSession, error) {
 		if err != nil {
 			return err
 		}
-		result = AuthSession{AccessToken: token, User: user}
+		result = AuthSession{AccessToken: token, User: user.WithoutExpiredLocation(now)}
 		return nil
 	})
 	if err != nil {
@@ -112,6 +115,16 @@ func (a *Auth) Logout(ctx context.Context, session domain.Session) error {
 func checkSession(user domain.AuthUser, session domain.Session) error {
 	if user.ID != session.UserID || user.TokenVersion != session.TokenVersion {
 		return domain.InvalidToken()
+	}
+	if user.Status != "active" && user.Status != "suspended" {
+		return domain.AccountForbidden()
+	}
+	return nil
+}
+
+func checkActiveSession(user domain.AuthUser, session domain.Session) error {
+	if err := checkSession(user, session); err != nil {
+		return err
 	}
 	if user.Status != "active" {
 		return domain.AccountForbidden()

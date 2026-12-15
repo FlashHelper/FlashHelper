@@ -128,7 +128,3 @@ type publicUserResponse struct {
 	RatingAverage *float64 `json:"rating_average"`
 	RatingCount   int      `json:"rating_count"`
 }
-
-func publicProfileResponse(u domain.AuthUser, ratingAverage *float64, ratingCount int) publicUserResponse {
-	return publicUserResponse{ID: u.ID, DisplayName: u.DisplayName(), IsVerified: true, RatingAverage: ratingAverage, RatingCount: ratingCount}
-}

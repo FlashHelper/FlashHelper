@@ -44,7 +44,7 @@ func (s *queryStub) Contacts(_ context.Context, _ domain.Session, p domain.Page)
 
 func TestQueryHTTPValidationAndDefaults(t *testing.T) {
 	stub := &queryStub{}
-	router := NewRouter(&config.Config{}, NewAuthHandler(&authStub{session: domain.Session{UserID: 1}}, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(stub), NewChatHandler(nil))
+	router := NewRouter(&config.Config{}, NewAuthHandler(&authStub{session: domain.Session{UserID: 1}}, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(stub), NewChatHandler(nil), NewNotificationHandler(nil), NewReviewHandler(nil), NewReportHandler(nil), NewAccountHandler(nil))
 	for _, path := range []string{"/api/v1/requests?campus=donghoa&location_id=10", "/api/v1/requests/1", "/api/v1/me/points", "/api/v1/me/contacts"} {
 		if w := profileRequest(router, "GET", path, "", false); w.Code != 401 {
 			t.Fatal("anonymous read permitted")
@@ -87,7 +87,7 @@ func TestQueryHTTPWalletContactsAndDistanceShape(t *testing.T) {
 	stub := &queryStub{list: domain.RequestList{Total: 1, Items: []domain.HelpRequest{{ID: 1, Status: "open", DistanceMeters: &distance}}},
 		wallet:   domain.PointsWallet{Balance: 50, HelpedCount: 4, RequestedCount: 6, TotalTransactions: 20, Transactions: []domain.PointTransaction{{ID: 3, Type: "request_created", Amount: -10, Description: "Request created", CreatedAt: now}}},
 		contacts: domain.ContactList{Total: 1, Items: []domain.PublicUser{{ID: 2, DisplayName: "Nickname"}}}}
-	router := NewRouter(&config.Config{}, NewAuthHandler(&authStub{session: domain.Session{UserID: 1}}, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(stub), NewChatHandler(nil))
+	router := NewRouter(&config.Config{}, NewAuthHandler(&authStub{session: domain.Session{UserID: 1}}, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(stub), NewChatHandler(nil), NewNotificationHandler(nil), NewReviewHandler(nil), NewReportHandler(nil), NewAccountHandler(nil))
 	w := profileRequest(router, "GET", "/api/v1/requests?campus=donghoa&location_id=10", "", true)
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"distance_m":0`) || strings.Contains(w.Body.String(), `"notified_helper_count"`) || strings.Contains(w.Body.String(), `"meeting_details"`) {
 		t.Fatal("public distance/privacy shape incorrect", w.Body.String())

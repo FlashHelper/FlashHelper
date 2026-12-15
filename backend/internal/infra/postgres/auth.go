@@ -17,16 +17,16 @@ type Users struct{ pool *pgxpool.Pool }
 func NewUsers(pool *pgxpool.Pool) *Users { return &Users{pool: pool} }
 
 const userQuery = `SELECT u.id, coalesce(u.email,''), u.nickname, u.real_name, u.home_campus,
-	u.display_identity, u.status, u.token_version, u.share_approximate_location,
+	u.display_identity, u.status, u.role, u.token_version, u.share_approximate_location,
 	u.notifications_enabled, u.available_to_help, u.available_location_id, u.location_updated_at,
-	l.latitude, l.longitude FROM users u LEFT JOIN locations l ON l.id = u.available_location_id `
+	l.latitude, l.longitude,u.google_subject_hash,u.deleted_at FROM users u LEFT JOIN locations l ON l.id = u.available_location_id `
 
 func scanUser(row pgx.Row) (domain.AuthUser, error) {
 	var user domain.AuthUser
 	var lat, lon *float64
 	err := row.Scan(&user.ID, &user.Email, &user.Nickname, &user.RealName, &user.HomeCampus,
-		&user.DisplayIdentity, &user.Status, &user.TokenVersion, &user.ShareApproximateLocation,
-		&user.NotificationsEnabled, &user.AvailableToHelp, &user.AvailableLocationID, &user.LocationUpdatedAt, &lat, &lon)
+		&user.DisplayIdentity, &user.Status, &user.Role, &user.TokenVersion, &user.ShareApproximateLocation,
+		&user.NotificationsEnabled, &user.AvailableToHelp, &user.AvailableLocationID, &user.LocationUpdatedAt, &lat, &lon, &user.SubjectHash, &user.DeletedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.AuthUser{}, domain.InvalidToken()
 	}
@@ -54,6 +54,14 @@ func identityError(err error) error {
 }
 
 func (r *authUserRepository) FindOrCreateGoogle(ctx context.Context, identity domain.GoogleIdentity, now time.Time) (domain.AuthUser, bool, error) {
+	// Serialize same-subject registration, including retirement of an expired
+	// tombstone. The HMAC is never restored onto the old user row.
+	if _, err := r.tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, "identity:"+identity.SubjectHash); err != nil {
+		return domain.AuthUser{}, false, err
+	}
+	if _, err := r.tx.Exec(ctx, `UPDATE users SET google_subject_hash=NULL WHERE google_subject_hash=$1 AND status='deleted' AND deleted_at<=$2`, identity.SubjectHash, now.Add(-domain.SubjectRetention)); err != nil {
+		return domain.AuthUser{}, false, err
+	}
 	var id int64
 	err := r.tx.QueryRow(ctx, `INSERT INTO users (google_subject_hash,email,created_at,updated_at)
 		VALUES ($1,$2,$3,$3) ON CONFLICT (google_subject_hash) DO NOTHING RETURNING id`,

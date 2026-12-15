@@ -3,6 +3,8 @@ package http
 import (
 	"errors"
 	"net/http"
+	"slices"
+	"strings"
 
 	_ "FlashHelper/docs"
 	"FlashHelper/internal/config"
@@ -15,18 +17,14 @@ import (
 	ginSwagger "github.com/swaggo/gin-swagger"
 )
 
-func NewRouter(cfg *config.Config, auth *AuthHandler, profiles *ProfileHandler, requests *RequestHandler, lifecycle *LifecycleHandler, queries *QueryHandler, chat *ChatHandler) *gin.Engine {
+func NewRouter(cfg *config.Config, auth *AuthHandler, profiles *ProfileHandler, requests *RequestHandler, lifecycle *LifecycleHandler, queries *QueryHandler, chat *ChatHandler, notifications *NotificationHandler, reviews *ReviewHandler, reports *ReportHandler, accounts *AccountHandler) *gin.Engine {
 	r := gin.New()
 	if err := r.SetTrustedProxies(cfg.TrustedProxies); err != nil {
 		panic("invalid TRUSTED_PROXIES configuration")
 	}
-	r.Use(gin.Logger(), recoverErrors)
+	r.Use(gin.LoggerWithConfig(gin.LoggerConfig{SkipQueryString: true}), recoverErrors)
 	if len(cfg.CORSOrigins) > 0 {
-		r.Use(cors.New(cors.Config{
-			AllowOrigins: cfg.CORSOrigins,
-			AllowMethods: []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
-			AllowHeaders: []string{"Origin", "Content-Type", "Accept", "Authorization", "Idempotency-Key"},
-		}))
+		r.Use(corsMiddleware(cfg.CORSOrigins))
 	}
 	r.HandleMethodNotAllowed = true
 	r.NoRoute(func(c *gin.Context) {
@@ -42,6 +40,7 @@ func NewRouter(cfg *config.Config, auth *AuthHandler, profiles *ProfileHandler, 
 	api.POST("/auth/logout", auth.RequireSession, auth.Logout)
 	api.GET("/me", auth.RequireSession, profiles.Get)
 	api.PATCH("/me", auth.RequireSession, profiles.Patch)
+	api.DELETE("/me", auth.RequireSession, accounts.Delete)
 	api.GET("/locations", auth.RequireSession, profiles.Locations)
 	api.POST("/requests", auth.RequireSession, requests.Create)
 	api.GET("/requests", auth.RequireSession, queries.List)
@@ -50,10 +49,38 @@ func NewRouter(cfg *config.Config, auth *AuthHandler, profiles *ProfileHandler, 
 	api.GET("/me/contacts", auth.RequireSession, queries.Contacts)
 	api.GET("/requests/:request_id/messages", auth.RequireSession, chat.List)
 	api.POST("/requests/:request_id/messages", auth.RequireSession, chat.Send)
+	api.GET("/notifications", auth.RequireSession, notifications.List)
+	api.PATCH("/notifications/read", auth.RequireSession, notifications.MarkRead)
+	api.GET("/requests/:request_id/reviews", auth.RequireSession, reviews.List)
+	api.POST("/requests/:request_id/reviews", auth.RequireSession, reviews.Create)
+	api.GET("/requests/:request_id/reports", auth.RequireSession, reports.List)
+	api.POST("/requests/:request_id/reports", auth.RequireSession, reports.Create)
 	for _, action := range []domain.RequestAction{domain.AcceptRequest, domain.WithdrawRequest, domain.MarkRequestDone, domain.CompleteRequest, domain.CancelRequest} {
 		api.POST("/requests/:request_id/"+string(action), auth.RequireSession, lifecycle.Action(action))
 	}
 	return r
+}
+
+func corsMiddleware(origins []string) gin.HandlerFunc {
+	// Config permits explicit HTTP(S) origins only. Match the CORS adapter's
+	// normalization and same-origin exception before it commits a bare 403.
+	allowed := make([]string, len(origins))
+	for i, origin := range origins {
+		allowed[i] = strings.ToLower(strings.TrimSpace(origin))
+	}
+	handle := cors.New(cors.Config{
+		AllowOrigins: allowed,
+		AllowMethods: []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
+		AllowHeaders: []string{"Origin", "Content-Type", "Accept", "Authorization", "Idempotency-Key"},
+	})
+	return func(c *gin.Context) {
+		origin, host := c.GetHeader("Origin"), c.Request.Host
+		if origin != "" && origin != "http://"+host && origin != "https://"+host && !slices.Contains(allowed, origin) {
+			WriteError(c, &domain.Error{Kind: domain.Forbidden, Code: "FORBIDDEN", Message: "Origin is not allowed."})
+			return
+		}
+		handle(c)
+	}
 }
 
 func recoverErrors(c *gin.Context) {
