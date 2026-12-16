@@ -6,6 +6,9 @@ services:
       - .env
     environment:
       APP_PORT: "8080"
+      GIN_MODE: release
+      DB_HOST: postgres
+      DB_PORT: "5432"
     ports:
       - "${APP_PORT:-8080}:8080"
     depends_on:
@@ -13,6 +16,14 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+      catalog:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/api/docs/index.html"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
     restart: unless-stopped
 
   migrate:
@@ -20,9 +31,27 @@ services:
     command: ["./migrate", "up"]
     env_file:
       - .env
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
     depends_on:
       postgres:
         condition: service_healthy
+    restart: "no"
+
+  catalog:
+    build: .
+    command: ["./catalog", "-file", "data/locations.json"]
+    env_file:
+      - .env
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     restart: "no"
 
   postgres:

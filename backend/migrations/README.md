@@ -1,6 +1,6 @@
 # Database migrations
 
-Schema PostgreSQL 16 gồm bốn file khởi tạo. Không có seed. Runner nhúng SQL vào binary `migrate`, độc lập với HTTP server và không cần thư mục SQL lúc chạy.
+Schema PostgreSQL 16 gồm bốn file khởi tạo. SQL migration không chứa seed; Compose có job catalog riêng chạy sau migration. Runner nhúng SQL vào binary `migrate`, độc lập với HTTP server và không cần thư mục SQL lúc chạy.
 
 | Version | Nội dung |
 | --- | --- |
@@ -9,7 +9,7 @@ Schema PostgreSQL 16 gồm bốn file khởi tạo. Không có seed. Runner nhú
 | 0003 | Chat theo assignment và notifications |
 | 0004 | Reviews, reports và moderation audit |
 
-Schema khởi tạo gồm bốn file `0001`–`0004`. Bảng locations/users chỉ chấp nhận campus `donghoa` ngay trong `0001`; `users.home_campus` vẫn cho phép NULL khi chưa hoàn chỉnh hồ sơ. Catalog tại [data/locations.json](../data/locations.json) được nạp riêng bằng `go run ./cmd/catalog -file data/locations.json` sau migration; không tự seed khi migration/startup. Xem [README chính](../../README.md).
+Schema khởi tạo gồm bốn file `0001`–`0004`. Bảng locations/users chỉ chấp nhận campus `donghoa` ngay trong `0001`; `users.home_campus` vẫn cho phép NULL khi chưa hoàn chỉnh hồ sơ. Compose tự nạp [data/locations.json](../data/locations.json) bằng service `catalog` sau migration. Khi chạy trực tiếp, nạp riêng bằng `go run ./cmd/catalog -file data/locations.json`. Runner và HTTP server không tự seed. Xem [README chính](../../README.md).
 
 Khởi tạo trực tiếp 10 bảng nghiệp vụ. UNIQUE index `(reviewer_id, client_key)` và `(reporter_id, client_key)` hỗ trợ truy vấn/FK theo các cột đầu này.
 
@@ -26,7 +26,7 @@ docker compose up -d --build
 docker compose run --rm migrate ./migrate status
 ```
 
-Service `migrate` chờ PostgreSQL healthy, chạy `./migrate up` rồi thoát; API chỉ khởi động nếu migrate thành công. Schema được quản lý bởi runner thay cho mount `/docker-entrypoint-initdb.d`. Chạy riêng khi cần:
+Service `migrate` chờ PostgreSQL healthy, chạy `./migrate up` rồi thoát. Service `catalog` chờ migration thành công rồi import catalog; API chờ cả migration và catalog thành công. Hai job thoát với code 0 là trạng thái bình thường. Schema được quản lý bởi runner thay cho mount `/docker-entrypoint-initdb.d`. Chạy riêng khi cần:
 
 ```sh
 docker compose up -d postgres

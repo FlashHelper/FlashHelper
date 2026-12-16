@@ -51,13 +51,15 @@ Swagger UI: `http://localhost:8080/api/docs/index.html`.
 
 ### Docker Compose
 
-Dùng `DB_HOST=postgres` trong `backend/.env`. `APP_PORT` chọn cổng trên host (mặc định 8080); API trong container luôn nghe cổng 8080. Chạy từ `backend/`:
+Tạo `backend/.env` theo hướng dẫn trên. Compose đặt `DB_HOST=postgres`, `DB_PORT=5432` cho API và các job trong mạng container; `APP_PORT` chọn cổng trên host (mặc định 8080), API trong container luôn nghe cổng 8080 và dùng Gin release mode. Chạy từ `backend/`:
 
 ```sh
 docker compose up -d --build
 ```
 
-Compose chạy PostgreSQL, migration và API theo thứ tự phụ thuộc. Hướng dẫn chi tiết: [database migrations](backend/migrations/README.md).
+Compose chạy PostgreSQL → migration → import catalog → API. API chỉ bắt đầu sau khi cả hai job hoàn tất thành công; healthcheck API kiểm tra HTTP qua Swagger UI. Image chứa các binary `server`, `migrate`, `catalog`, `moderate`, `maintain`; chỉ server và các job khởi tạo được tự chạy.
+
+Sau lần build đầu, dùng `docker compose up -d --no-build --wait`. `docker compose down` giữ named volume PostgreSQL; up lại chạy kiểm tra migration và import catalog theo code, giữ ID/dữ liệu đã có. Không dùng `down -v` nếu cần giữ dữ liệu. Giữ cùng Compose project, cấu hình database và khóa JWT/HMAC giữa các lần chạy. Hướng dẫn chi tiết: [database migrations](backend/migrations/README.md).
 
 ## Phát triển và kiểm thử
 
@@ -82,7 +84,7 @@ Mỗi bộ test dùng schema riêng và bỏ qua integration test tương ứng 
 
 ## Catalog địa điểm
 
-Sau khi chạy migration, nạp danh sách được duyệt bằng `go run ./cmd/catalog -file data/locations.json` từ `backend/`. CLI dùng `CATALOG_DATABASE_URL` nếu có, hoặc cấu hình `DB_*` từ môi trường/`.env`; không yêu cầu cấu hình OAuth/JWT. Server và migration không tự nạp catalog. Định dạng dữ liệu nằm trong [locations.json](backend/data/locations.json); API hồ sơ/catalog được mô tả trong [contract](openapi.yaml).
+Compose tự chạy service `catalog` sau migration để nạp danh sách được duyệt. Nếu chạy ngoài Compose, dùng `go run ./cmd/catalog -file data/locations.json` từ `backend/`. CLI dùng `CATALOG_DATABASE_URL` nếu có, hoặc cấu hình `DB_*` từ môi trường/`.env`; không yêu cầu cấu hình OAuth/JWT. Đảm bảo URL operator và API cùng trỏ đúng database của môi trường. Server và migration không tự nạp catalog; đây là job riêng. Định dạng dữ liệu nằm trong [locations.json](backend/data/locations.json); API hồ sơ/catalog được mô tả trong [contract](openapi.yaml).
 
 ## Tài liệu
 
