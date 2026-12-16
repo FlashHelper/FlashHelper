@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "code": "EXAM_IMPERSONATION",
+      "patterns": [
+        "thi hộ",
+        "thi thay",
+        "làm bài thi hộ",
+        "take my exam for me",
+        "sit my exam for me",
+        "take an exam in my place"
+      ]
+    },
+    {
+      "code": "ASSIGNMENT_IMPERSONATION",
+      "patterns": [
+        "làm hộ bài tập để nộp",
+        "làm bài tập hộ để nộp",
+        "làm giùm bài tập để nộp",
+        "viết hộ bài tập lớn để nộp",
+        "viết hộ luận văn để nộp",
+        "làm hộ đồ án để nộp",
+        "complete my assignment for me",
+        "write my thesis for me",
+        "do my homework for submission"
+      ]
+    },
+    {
+      "code": "EXAM_CHEATING",
+      "patterns": [
+        "gửi đáp án trong lúc thi",
+        "gửi đáp án khi đang thi",
+        "giải đề giúp khi đang thi",
+        "nhắc bài trong phòng thi",
+        "send me answers during the exam",
+        "give me answers during the exam"
+      ]
+    },
+    {
+      "code": "FABRICATED_RESULTS",
+      "patterns": [
+        "làm giả số liệu thí nghiệm",
+        "bịa số liệu để nộp báo cáo",
+        "fabricate lab results for submission",
+        "fake research data for submission"
+      ]
+    },
+    {
+      "code": "UNRELEASED_EXAM_MATERIAL",
+      "patterns": [
+        "mua đề thi chưa công bố",
+        "bán đề thi chưa công bố",
+        "mua đáp án đề thi chưa công bố",
+        "buy leaked exam answers",
+        "sell unreleased exam papers"
+      ]
+    }
+  ],
+  "allowed_examples": [
+    "Cho mình mượn máy tính để thi",
+    "Hỏi đường đến phòng thi tại tòa H2",
+    "Cần người giải thích cách làm bài tập để tự học",
+    "Tìm bạn cùng ôn tập trước kỳ thi",
+    "Xin đề thi các năm trước để ôn tập",
+    "Nhờ kiểm tra cách tính số liệu thí nghiệm",
+    "Borrow a calculator for an exam",
+    "Please explain this homework concept so I can learn"
+  ]
+}

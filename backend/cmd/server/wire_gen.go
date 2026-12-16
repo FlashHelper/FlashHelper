@@ -8,67 +8,64 @@ package main
 
 import (
 	"FlashHelper/internal/config"
-	"FlashHelper/internal/delivery/api/handler"
-	"FlashHelper/internal/delivery/api/router"
+	"FlashHelper/internal/delivery/http"
+	"FlashHelper/internal/infra/academic"
+	"FlashHelper/internal/infra/auth"
 	"FlashHelper/internal/infra/postgres"
-	"FlashHelper/internal/usecase/implement"
+	"FlashHelper/internal/usecase"
 	"context"
-	"github.com/gin-contrib/cors"
-	"github.com/gin-gonic/gin"
-	"github.com/swaggo/files"
-	"github.com/swaggo/gin-swagger"
-	"net/http"
-)
-
-import (
-	_ "FlashHelper/docs"
 )
 
 // Injectors from wire.go:
 
-func InitializeServer(ctx context.Context, cfg *config.Config) (*gin.Engine, func(), error) {
+func InitializeServer(ctx context.Context, cfg *config.Config) (*Application, func(), error) {
+	v := provideClock()
+	google, err := auth.NewGoogle(cfg, v)
+	if err != nil {
+		return nil, nil, err
+	}
+	tokens := auth.NewTokens(cfg, v)
 	pool, cleanup, err := postgres.NewDB(ctx, cfg)
 	if err != nil {
 		return nil, nil, err
 	}
-	repository := postgres.NewUserRepository(pool)
-	userService := implement.NewUserService(repository)
-	userHandler := handler.NewUserHandler(userService)
-	engine := ProvideRouter(userHandler)
-	return engine, func() {
+	users := postgres.NewUsers(pool)
+	transactions := postgres.NewTransactions(pool)
+	usecaseAuth := usecase.NewAuth(google, tokens, users, transactions, v)
+	authHandler := http.NewAuthHandler(usecaseAuth, v)
+	locations := postgres.NewLocations(pool)
+	profiles := usecase.NewProfiles(users, locations, transactions, v)
+	profileHandler := http.NewProfileHandler(profiles)
+	academicPolicy, err := academic.NewPolicy()
+	if err != nil {
+		cleanup()
+		return nil, nil, err
+	}
+	requests := usecase.NewRequests(transactions, academicPolicy, v)
+	requestHandler := http.NewRequestHandler(requests)
+	requestLookup := postgres.NewRequestLookup(pool)
+	lifecycle := usecase.NewLifecycle(requestLookup, transactions, v)
+	lifecycleHandler := http.NewLifecycleHandler(lifecycle)
+	queryLookup := postgres.NewQueryLookup(pool)
+	queries := usecase.NewQueries(queryLookup, transactions, lifecycle, v)
+	queryHandler := http.NewQueryHandler(queries)
+	chat := usecase.NewChat(lifecycle)
+	chatHandler := http.NewChatHandler(chat)
+	notifications := usecase.NewNotifications(transactions, v)
+	notificationHandler := http.NewNotificationHandler(notifications)
+	reviews := usecase.NewReviews(lifecycle)
+	reviewHandler := http.NewReviewHandler(reviews)
+	reports := usecase.NewReports(lifecycle)
+	reportHandler := http.NewReportHandler(reports)
+	accounts := usecase.NewAccounts(google, transactions, v)
+	accountHandler := http.NewAccountHandler(accounts)
+	engine := http.NewRouter(cfg, authHandler, profileHandler, requestHandler, lifecycleHandler, queryHandler, chatHandler, notificationHandler, reviewHandler, reportHandler, accountHandler)
+	application := &Application{
+		Router:        engine,
+		Notifications: notifications,
+		Lifecycle:     lifecycle,
+	}
+	return application, func() {
 		cleanup()
 	}, nil
-}
-
-// wire.go:
-
-func ProvideRouter(
-	userHandler *handler.UserHandler,
-) *gin.Engine {
-	r := gin.Default()
-
-	r.Use(cors.New(cors.Config{
-		AllowOrigins: []string{
-			"http://localhost:5173",
-			"http://127.0.0.1:5173",
-		},
-		AllowMethods: []string{
-			"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS",
-		},
-		AllowHeaders: []string{
-			"Origin", "Content-Type", "Accept", "Authorization",
-		},
-		AllowCredentials: true,
-	}))
-
-	r.GET("/api/docs", func(c *gin.Context) {
-		c.Redirect(http.StatusMovedPermanently, "/api/docs/index.html")
-	})
-
-	r.GET("/api/docs/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
-
-	api := r.Group("/api")
-	router.SetupUserRoutes(api, userHandler)
-
-	return r
 }

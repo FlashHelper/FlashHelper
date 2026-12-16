@@ -1,80 +1,73 @@
 //go:build wireinject
 
-//go:generate wire
+//go:generate go tool wire
 
 package main
 
 import (
 	"context"
-	"net/http"
-
-	"github.com/gin-contrib/cors"
-	"github.com/gin-gonic/gin"
-	"github.com/google/wire"
 
 	"FlashHelper/internal/config"
-	"FlashHelper/internal/delivery/api/handler"
-	"FlashHelper/internal/delivery/api/router"
+	httpdelivery "FlashHelper/internal/delivery/http"
+	"FlashHelper/internal/infra/academic"
+	authinfra "FlashHelper/internal/infra/auth"
 	"FlashHelper/internal/infra/postgres"
-	"FlashHelper/internal/usecase/implement"
+	"FlashHelper/internal/usecase"
 
-	swaggerFiles "github.com/swaggo/files"
-	ginSwagger "github.com/swaggo/gin-swagger"
+	"github.com/google/wire"
 )
 
-func ProvideRouter(
-	userHandler *handler.UserHandler,
-) *gin.Engine {
-	r := gin.Default()
-
-	r.Use(cors.New(cors.Config{
-		AllowOrigins: []string{
-			"http://localhost:5173",
-			"http://127.0.0.1:5173",
-		},
-		AllowMethods: []string{
-			"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS",
-		},
-		AllowHeaders: []string{
-			"Origin", "Content-Type", "Accept", "Authorization",
-		},
-		AllowCredentials: true,
-	}))
-
-	// Swagger
-	r.GET("/api/docs", func(c *gin.Context) {
-		c.Redirect(http.StatusMovedPermanently, "/api/docs/index.html")
-	})
-
-	r.GET("/api/docs/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
-
-	api := r.Group("/api")
-
-	router.SetupUserRoutes(api, userHandler)
-
-	return r
-}
-
-func InitializeServer(
-	ctx context.Context,
-	cfg *config.Config,
-) (*gin.Engine, func(), error) {
+func InitializeServer(ctx context.Context, cfg *config.Config) (*Application, func(), error) {
 	wire.Build(
-		// Infrastructure
 		postgres.NewDB,
-
-		// Repository
-		postgres.NewUserRepository,
-
-		// UseCase
-		implement.NewUserService,
-
-		// Handler
-		handler.NewUserHandler,
-
-		// Router
-		ProvideRouter,
+		postgres.NewTransactions,
+		wire.Bind(new(usecase.Transactor), new(*postgres.Transactions)),
+		provideClock,
+		usecase.NewNotifications,
+		wire.Bind(new(httpdelivery.NotificationService), new(*usecase.Notifications)),
+		httpdelivery.NewNotificationHandler,
+		postgres.NewUsers,
+		wire.Bind(new(usecase.UserReader), new(*postgres.Users)),
+		authinfra.NewGoogle,
+		wire.Bind(new(usecase.GoogleVerifier), new(*authinfra.Google)),
+		authinfra.NewTokens,
+		wire.Bind(new(usecase.AccessTokens), new(*authinfra.Tokens)),
+		usecase.NewAuth,
+		wire.Bind(new(httpdelivery.Authentication), new(*usecase.Auth)),
+		httpdelivery.NewAuthHandler,
+		postgres.NewLocations,
+		wire.Bind(new(usecase.LocationReader), new(*postgres.Locations)),
+		usecase.NewProfiles,
+		wire.Bind(new(httpdelivery.ProfileService), new(*usecase.Profiles)),
+		httpdelivery.NewProfileHandler,
+		academic.NewPolicy,
+		usecase.NewRequests,
+		wire.Bind(new(httpdelivery.RequestService), new(*usecase.Requests)),
+		httpdelivery.NewRequestHandler,
+		postgres.NewRequestLookup,
+		wire.Bind(new(usecase.LifecycleReader), new(*postgres.RequestLookup)),
+		usecase.NewLifecycle,
+		wire.Bind(new(httpdelivery.LifecycleService), new(*usecase.Lifecycle)),
+		httpdelivery.NewLifecycleHandler,
+		postgres.NewQueryLookup,
+		wire.Bind(new(usecase.QueryReader), new(*postgres.QueryLookup)),
+		usecase.NewQueries,
+		wire.Bind(new(httpdelivery.QueryService), new(*usecase.Queries)),
+		httpdelivery.NewQueryHandler,
+		usecase.NewChat,
+		wire.Bind(new(httpdelivery.ChatService), new(*usecase.Chat)),
+		httpdelivery.NewChatHandler,
+		usecase.NewReviews,
+		wire.Bind(new(httpdelivery.ReviewService), new(*usecase.Reviews)),
+		httpdelivery.NewReviewHandler,
+		usecase.NewReports,
+		wire.Bind(new(httpdelivery.ReportService), new(*usecase.Reports)),
+		httpdelivery.NewReportHandler,
+		usecase.NewAccounts,
+		wire.Bind(new(httpdelivery.AccountService), new(*usecase.Accounts)),
+		httpdelivery.NewAccountHandler,
+		httpdelivery.NewRouter,
+		wire.Struct(new(Application), "*"),
 	)
-
 	return nil, nil, nil
 }

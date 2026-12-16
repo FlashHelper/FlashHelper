@@ -1,0 +1,36 @@
+{
+  "locations": [
+    {
+      "code": "HCMUT-CS2-H1",
+      "campus": "donghoa",
+      "name": "Tòa H1",
+      "latitude": 10.880327,
+      "longitude": 106.804608,
+      "active": true
+    },
+    {
+      "code": "HCMUT-CS2-H2",
+      "campus": "donghoa",
+      "name": "Tòa H2",
+      "latitude": 10.880698,
+      "longitude": 106.805107,
+      "active": true
+    },
+    {
+      "code": "HCMUT-CS2-H3",
+      "campus": "donghoa",
+      "name": "Tòa H3",
+      "latitude": 10.881214,
+      "longitude": 106.805437,
+      "active": true
+    },
+    {
+      "code": "HCMUT-CS2-H6",
+      "campus": "donghoa",
+      "name": "Tòa H6",
+      "latitude": 10.879621,
+      "longitude": 106.806129,
+      "active": true
+    }
+  ]
+}

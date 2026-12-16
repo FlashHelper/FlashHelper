@@ -1,222 +1,1952 @@
-basePath: /api
-definitions:
-  dto.CreateUserRequest:
-    properties:
-      password:
-        maxLength: 72
-        minLength: 8
-        type: string
-      username:
-        maxLength: 100
-        type: string
-    required:
-    - password
-    - username
-    type: object
-  dto.UpdateUserRequest:
-    properties:
-      password:
-        maxLength: 72
-        minLength: 8
-        type: string
-      username:
-        maxLength: 100
-        type: string
-    required:
-    - password
-    - username
-    type: object
+openapi: 3.0.3
 info:
-  contact: {}
-  description: API documentation cho FlashHelper
-  termsOfService: http://swagger.io/terms/
-  title: FlashHelper API
-  version: "1.0"
+  title: FlashHelper MVP API
+  version: 0.2.0
+  description: 'Target API contract for FlashHelper React Native + Go/Gin + PostgreSQL. This is a design contract,
+    not a declaration of implementation coverage. This file is the canonical target API contract.
+
+
+    Google sign-in replaces OTP/password authentication. The server validates Google ID tokens (signature, audience,
+    issuer, expiry, email_verified, exact email domain and hosted domain hcmut.edu.vn), identifies users by sub
+    and issues a one-hour FlashHelper access JWT. No application refresh token. Each authenticated call checks account
+    status and token_version; logout revokes all FlashHelper sessions for that account. Verification means email
+    access, not current student status or legal identity.
+
+    Suspended accounts may sign in and access their retained history, report issues and coordinate/finish existing
+    assignments under normal participant/state rules. They cannot create or accept new requests, update profiles,
+    create reviews or browse nearby; requests from suspended owners are excluded from nearby. Suspension and release
+    revoke prior sessions, never automatically settle requests, and last until an independent moderator lifts suspension.
+
+
+    Use snake_case JSON, positive integer IDs and RFC3339 UTC timestamps. One account can request and provide help.
+    Helper acceptance is direct. Lifecycle: open -> in_progress -> awaiting_confirmation -> completed; requester
+    may complete from in_progress. Cancellation/expiry refund the held 10 points. Active blocking reports create
+    disputed, freeze settlement and are resolved by a trusted moderator tool using the same use cases. Closed settlements
+    are not reopened by reports.
+
+
+    Award 50 welcome points once per account. Hold/deduct 10 on request creation; credit the helper once on completion
+    or refund the requester once on cancellation/expiry. State, wallet, ledger and notifications change atomically.
+    Expire unclaimed open requests at 30 minutes both during reads/actions and in a scheduled job. Withdrawal reopens
+    before the original deadline or expires/refunds afterwards.
+
+
+    The MVP supports only campus 2 (Dong Hoa), identified by donghoa in campus and home_campus fields.
+    Locations are selected from a catalog; there is no free GPS/map-pin input. Nearby distance is calculated between
+    public location centroids within 300m. Eligible notification recipients must be active, available, consenting,
+    notification-enabled and have a selected location updated within 15 minutes. Catalog data is prepared separately
+    and is not loaded automatically.
+
+
+    Only authorized participants receive private meeting_details. Helpers who withdrew lose private request/chat
+    access. Messages belong to individual assignments; a new helper cannot see prior assignments. Chat and meeting
+    details are scoped to assignments. Chat and assignment meeting-details snapshots stop being returned at ended_at
+    +24 hours and are purged by maintenance. The request copy remains during the active lifecycle and expires at
+    closed_at +24 hours regardless of assignment history. Reports may retain a
+    separate minimal evidence snapshot for 180 days after resolution. PublicUser never exposes email or an unselected
+    real name.
+
+
+    Idempotency-Key is required for request/message/review/report creation: same actor/key/input replays an accessible
+    existing resource; changed input returns 409. Keys are retained with their resource, never as copies of private
+    response bodies. Replay is not guaranteed after resource retention expires. REST/polling and in-app notifications
+    only; no payments, push, WebSocket, image uploads or public admin CRUD.'
+servers:
+- url: http://localhost:8080/api/v1
+  description: Local development server.
+security:
+- BearerAuth: []
+tags:
+- name: Authentication
+  description: Google HCMUT email sign-in and FlashHelper session revocation.
+- name: Profile
+  description: Profiles, settings, and a minimal contacts list.
+- name: Locations
+  description: Location selection at campus 2 (Dong Hoa), the only campus supported by the MVP.
+- name: Requests
+  description: Discover and manage help requests.
+- name: Chat
+  description: Request-scoped text messages.
+- name: Notifications
+  description: In-app notifications.
+- name: Points
+  description: Point balance and transaction history.
+- name: Reports
+  description: Reporting and personal report status; moderation is handled by trusted internal tooling.
+- name: Reviews
+  description: Mutual post-completion ratings.
 paths:
-  /users:
-    get:
-      description: Lấy danh sách người dùng trong hệ thống
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            additionalProperties: true
-            type: object
-        "500":
-          description: Internal Server Error
-          schema:
-            additionalProperties: true
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Danh sách người dùng
-      tags:
-      - users
+  /auth/google:
     post:
-      consumes:
-      - application/json
-      description: Thêm người dùng mới với quyền USER mặc định
-      parameters:
-      - description: Thông tin người dùng
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/dto.CreateUserRequest'
-      produces:
-      - application/json
-      responses:
-        "201":
-          description: Created
-          schema:
-            additionalProperties: true
-            type: object
-        "400":
-          description: Bad Request
-          schema:
-            additionalProperties: true
-            type: object
-        "409":
-          description: Conflict
-          schema:
-            additionalProperties: true
-            type: object
-        "500":
-          description: Internal Server Error
-          schema:
-            additionalProperties: true
-            type: object
-      summary: Tạo người dùng mới
       tags:
-      - users
-  /users/{id}:
-    delete:
-      description: Xóa người dùng theo ID
-      parameters:
-      - description: User ID
-        in: path
-        name: id
+      - Authentication
+      summary: Sign in with Google using an HCMUT email
+      operationId: signInWithGoogle
+      security: []
+      description: Validate Google token signature, aud, iss, exp, email_verified, exact hcmut.edu.vn email domain
+        and hd claim. Reject invalid tokens with 401 and ineligible accounts with 403. A deleted subject still within
+        deleted_at +180 days returns 409 ACCOUNT_RECENTLY_DELETED. At or after that deadline, retire the old HMAC and
+        create a fresh user rather than restoring any old ID, role, points or data, even if maintenance is late. Suspended accounts
+        receive a restricted session for retained history, reports and existing coordination. Create
+        an account and award 50 welcome points atomically only once. No separate OTP challenge. A complete profile
+        is required to create or accept requests. Email assigned to another Google subject returns 409; accounts are never merged by email.
+      requestBody:
         required: true
-        type: integer
-      produces:
-      - application/json
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoogleLogin'
       responses:
-        "200":
-          description: OK
-          schema:
-            additionalProperties: true
-            type: object
-        "400":
-          description: Bad Request
-          schema:
-            additionalProperties: true
-            type: object
-        "404":
-          description: Not Found
-          schema:
-            additionalProperties: true
-            type: object
-        "500":
-          description: Internal Server Error
-          schema:
-            additionalProperties: true
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Xóa người dùng
+        '200':
+          description: FlashHelper access token and profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /auth/logout:
+    post:
       tags:
-      - users
+      - Authentication
+      summary: Sign out and revoke FlashHelper sessions
+      operationId: logout
+      description: Increment token_version and invalidate all FlashHelper JWTs for this account. Client clears its
+        local token. Does not revoke the Google account.
+      responses:
+        '204':
+          description: Sessions revoked
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /me:
     get:
-      description: Truy xuất thông tin người dùng theo ID
-      parameters:
-      - description: User ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            additionalProperties: true
-            type: object
-        "400":
-          description: Bad Request
-          schema:
-            additionalProperties: true
-            type: object
-        "404":
-          description: Not Found
-          schema:
-            additionalProperties: true
-            type: object
-        "500":
-          description: Internal Server Error
-          schema:
-            additionalProperties: true
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Lấy thông tin người dùng theo ID
       tags:
-      - users
-    put:
-      consumes:
-      - application/json
-      description: Cập nhật username và mật khẩu; giữ nguyên quyền hiện tại
+      - Profile
+      summary: Get my profile and settings
+      operationId: getMe
+      responses:
+        '200':
+          description: Get my profile and settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    patch:
+      tags:
+      - Profile
+      summary: Complete or update my profile, settings, and approximate location
+      operationId: updateMe
+      description: Complete/update profile and settings. A complete profile has nickname and home_campus; real_name
+        is required for real-name display. Use available_location_id from the catalog while sharing consent and
+        availability are both enabled. Turning either off clears location and timestamp; turning sharing off also
+        disables availability. Explicitly submitting a location refreshes its server timestamp; unrelated updates do not.
+        Location expires for notification
+        eligibility after 15 minutes and is removed by maintenance. OS permissions remain client concerns; no GPS
+        input is required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMe'
+      responses:
+        '200':
+          description: Complete or update my profile, settings, and approximate location
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+      - Profile
+      summary: Delete my account
+      operationId: deleteMe
+      description: Require an explicit client Google reauthentication step and a verified Google ID token for the same
+        subject HMAC with iat no more than five minutes old and not in the future. An existing application JWT alone
+        is insufficient; stale/mismatched proof returns 401 REAUTHENTICATION_REQUIRED. Return 409 ACTIVE_REQUESTS_EXIST
+        while the account is a requester/current helper on any open, in_progress, awaiting_confirmation or disputed
+        request, including moderator holds. Otherwise mark deleted, set deleted_at, increment token_version, revoke
+        all sessions, remove email/nickname/real name/campus/location, delete owned notifications and authored reviews,
+        revoke moderator role, set the public is_verified projection to false and freeze remaining points. Never restore
+        a deleted account or transfer old points/IDs to a new registration. Keep only the minimal user tombstone and
+        business records needed for other participants, ledger/history and FKs; do not hard-delete user rows in this MVP.
+        Keep subject HMAC (never raw Google sub) for 180 days; registration during the window returns 409
+        ACCOUNT_RECENTLY_DELETED, after it a registration is a new account. No notification age-based retention or
+        automatic deletion of reports/requests/assignments/ledger/audit. No query parameters or additional body fields.
+        Account status, active-request check and cleanup are atomic and serialized with create/accept and notification
+        creation. Public deletion/privacy/support information lives on the separately configured Landing Page; unresolved
+        active-work deletion requests may be escalated through its support email for manual P07 processing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteAccount'
+      responses:
+        '204':
+          description: Account deleted and sessions revoked
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /me/contacts:
+    get:
+      tags:
+      - Profile
+      summary: List contacts connected through help requests
+      operationId: listContacts
+      description: Return a deduplicated list of people who have been my requester/helper after a request was accepted.
+        Include retained assignment history, including withdrawals, without granting access to that request or chat.
+        Sort by most recent accepted_at across the relationship, then counterpart ID descending. Return PublicUser
+        only, with the current chosen display name and retained review aggregates. total counts distinct counterparts
+        before pagination, including when offset is past the last page. Do not create private chat outside a request.
       parameters:
-      - description: User ID
-        in: path
-        name: id
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: List contacts connected through help requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /locations:
+    get:
+      tags:
+      - Locations
+      summary: Find campus locations
+      operationId: listLocations
+      description: Search the active campus building/area catalog. Coordinates are public centroids used for approximate
+        distance and map display. No location CRUD, free map pins or geocoding service. Catalog data is prepared
+        separately and is not loaded automatically.
+      parameters:
+      - name: campus
+        in: query
         required: true
-        type: integer
-      - description: Thông tin cập nhật
-        in: body
-        name: request
-        required: true
+        description: Campus 2 (Dong Hoa); the MVP supports only donghoa.
         schema:
-          $ref: '#/definitions/dto.UpdateUserRequest'
-      produces:
-      - application/json
+          type: string
+          enum:
+          - donghoa
+          example: donghoa
+      - name: q
+        in: query
+        required: false
+        description: Search by building or place name; omit to list the selected campus catalog.
+        schema:
+          type: string
+          maxLength: 150
       responses:
-        "200":
-          description: OK
-          schema:
-            additionalProperties: true
-            type: object
-        "400":
-          description: Bad Request
-          schema:
-            additionalProperties: true
-            type: object
-        "404":
-          description: Not Found
-          schema:
-            additionalProperties: true
-            type: object
-        "409":
-          description: Conflict
-          schema:
-            additionalProperties: true
-            type: object
-        "500":
-          description: Internal Server Error
-          schema:
-            additionalProperties: true
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Cập nhật người dùng
+        '200':
+          description: Find campus locations
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Location'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /requests:
+    get:
       tags:
-      - users
-securityDefinitions:
-  BearerAuth:
-    description: 'Nhập JWT theo định dạng: Bearer <token>'
-    in: header
-    name: Authorization
-    type: apiKey
-swagger: "2.0"
+      - Requests
+      summary: List nearby requests, my requests, or request history
+      operationId: listRequests
+      description: nearby requires campus and location_id, computes distance between public catalog centroids, keeps
+        other users open/unexpired requests within 300m, and sorts by distance ascending, then created_at and ID
+        descending. The reference location must be active and belong to campus. location_id is accepted only for nearby.
+        requested/helped sort newest first
+        then ID and serve active/history views. helped includes current or retained helpers, not withdrawn assignments.
+        Resolve eligible expired unclaimed open requests/refunds in the matching scope before applying the requested
+        status filter or pagination. total and items use the same statement snapshot and filters; an empty page still
+        returns the full matching total. Requested and helped omit distance_m. Nonparticipants never receive
+        meeting_details or notified_helper_count; helpers receive only their own assignment snapshot, hidden at ended_at +24h.
+        Invalid, empty, repeated or unsupported query parameters return 400. If the expiry owner set changes while
+        acquiring ordered user locks, return 409 QUERY_CHANGED and reload rather than locking more users out of order.
+        No continuous GPS or exact meeting instructions for nonparticipants.
+      parameters:
+      - name: scope
+        in: query
+        required: false
+        description: 'nearby: other users'' open requests; requested: requests I created; helped: requests where
+          I am currently assigned or remained the helper when the request closed. Requests I withdrew from are no
+          longer included in helped.'
+        schema:
+          type: string
+          enum:
+          - nearby
+          - requested
+          - helped
+          default: nearby
+      - name: campus
+        in: query
+        required: false
+        description: Required for nearby; optionally filters the other two scopes.
+        schema:
+          type: string
+          enum:
+          - donghoa
+          example: donghoa
+      - $ref: '#/components/parameters/LocationId'
+      - name: category
+        in: query
+        required: false
+        description: All/Borrow items/Directions/Small tasks filter; omit this parameter for All.
+        schema:
+          type: string
+          enum:
+          - borrow_item
+          - directions
+          - small_task
+          example: borrow_item
+      - name: status
+        in: query
+        required: false
+        description: nearby only permits open (other status values return 400); requested/helped may filter any
+          status and return all statuses if omitted.
+        schema:
+          type: string
+          enum:
+          - open
+          - in_progress
+          - awaiting_confirmation
+          - completed
+          - cancelled
+          - expired
+          - disputed
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: List nearby requests, my requests, or request history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequestList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    post:
+      tags:
+      - Requests
+      summary: Submit a help request
+      operationId: createRequest
+      description: Require active completed profile, Idempotency-Key, active location and valid screened content.
+        At most 3 active requests per requester (open, in_progress, awaiting_confirmation, disputed); closed requests
+        do not count. In one transaction lock the user, expire/refund unclaimed open requests due at server now,
+        check the active limit and balance >=10, hold/deduct 10 with ledger, create open request expiring
+        in 30 minutes, and create nearby notifications for eligible active helpers with consenting available location
+        centroids in the same campus within 300m and with location age strictly less than 15 minutes; future timestamps
+        are ineligible. Save the number of notifications actually created as notified_helper_count. Notification text
+        is generic and excludes request content and meeting details. Derive requester/status/reward from server.
+        Canonicalize title, description and meeting_details to Unicode NFC, LF line endings and trimmed outer whitespace
+        before validation and hashing; preserve case and internal whitespace. Apply optional defaults before hashing.
+        Academic screening rejects explicit prohibited phrases with 400 ACADEMIC_CONTENT_PROHIBITED before points are deducted.
+        Limit, balance and changed-input conflicts return 409 ACTIVE_REQUEST_LIMIT, INSUFFICIENT_POINTS and IDEMPOTENCY_CONFLICT.
+        Incomplete profiles return 403 PROFILE_INCOMPLETE. Same actor/key/input replays the current accessible request
+        with status 201, even after profile/catalog changes; expiry/refund and closed_at +24h privacy still apply.
+        No seed locations are provided automatically.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRequest'
+      responses:
+        '201':
+          description: Submit a help request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+  /requests/{request_id}:
+    get:
+      tags:
+      - Requests
+      summary: Get request details and progress
+      operationId: getRequest
+      description: Active signed-in users may view others unexpired open requests with public catalog locations.
+        After acceptance/closure/dispute only requester and assigned/retained helper may view private request details.
+        Withdrawn helpers lose access. Return timestamps for UI progress and requester-only notified_helper_count.
+        Requester meeting_details uses the request copy until closed_at +24 hours. Helpers receive only their current/retained
+        assignment snapshot until ended_at +24 hours. These access deadlines apply even if maintenance is late.
+        Resolve open-request expiry/refund before returning a stale open state. Invalid IDs or unsupported query
+        parameters return 400. If participants change while acquiring ordered locks, return 409 REQUEST_CHANGED
+        and reload. Once expiry makes a request private, a nonparticipant receives 403 after expiry/refund commits.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Get request details and progress
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /requests/{request_id}/accept:
+    post:
+      tags:
+      - Requests
+      summary: Accept a request directly
+      operationId: acceptRequest
+      description: Only an active completed-profile student other than the requester may accept an unexpired open
+        request. Lock users by ascending ID, then request and assignment; revalidate the observed participants and
+        return 409 REQUEST_CHANGED if they changed. Atomically create one assignment and set in_progress; another helper loses
+        with 409. Record accepted_at and unlock private instructions/chat. No application/approval step. Same helper
+        retry for its current in_progress assignment returns the current result; no duplicate assignment or notification.
+        Notify the requester with generic text. An expired unclaimed open request is expired/refunded in a committed
+        transaction before returning 409 REQUEST_STATE_CONFLICT. Active blocking reports/disputed require moderation.
+        No request body is accepted; Idempotency-Key is not required. Nonempty bodies and invalid IDs return 400.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Accept a request directly
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /requests/{request_id}/withdraw:
+    post:
+      tags:
+      - Requests
+      summary: Withdraw from helping
+      operationId: withdrawFromRequest
+      description: Current helper only, while in_progress. End assignment as withdrawn, revoke its private request/chat
+        access and reopen before the original deadline, otherwise expire/refund requester 10 exactly once. Reopening
+        retains the hold and does not resend nearby notifications. A new acceptance creates a new assignment and
+        chat boundary. Disputed/awaiting_confirmation cannot be withdrawn. Notify the requester with generic text.
+        Return no private resource body. Once withdrawn, the former helper cannot repeat the action (403) or access
+        private request data from a new assignment. A reopened unexpired request remains publicly visible without
+        meeting_details or notified_helper_count. Nonempty bodies and invalid IDs return 400; no Idempotency-Key required.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '204':
+          description: Withdraw from helping
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /requests/{request_id}/mark-done:
+    post:
+      tags:
+      - Requests
+      summary: Helper marks the help as done
+      operationId: markRequestDone
+      description: Current helper only, in_progress -> awaiting_confirmation; record helper_done_at and notify requester,
+        no points yet. Repeat for the same current assignment in awaiting_confirmation returns its existing result.
+        Preserve the original helper_done_at on retry and do not resend notifications. Passing the acceptance deadline
+        does not expire assigned work. Helper can report missing confirmation; there is no automatic completion.
+        Nonempty bodies and invalid IDs return 400; no Idempotency-Key required.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Helper marks the help as done
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /requests/{request_id}/complete:
+    post:
+      tags:
+      - Requests
+      summary: Requester confirms completion
+      operationId: completeRequest
+      description: Requester only, in_progress or awaiting_confirmation. Atomically completed/paid with completed_at/closed_at,
+        end current assignment, and credit helper 10 exactly once with ledger and notifications. No extra requester
+        deduction. Notify the helper with generic request_completed and points_received events if notifications
+        are enabled. Retry completed returns current result without repeating effects. Retain the final helper for
+        history/access; omit helper meeting_details at the assignment's ended_at +24h and requester details at closed_at +24h. Disputed or active blocking reports require moderator
+        resolution, not this action. Nonempty bodies and invalid IDs return 400; no Idempotency-Key required.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Requester confirms completion
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /requests/{request_id}/cancel:
+    post:
+      tags:
+      - Requests
+      summary: Requester cancels a request
+      operationId: cancelRequest
+      description: Requester only, open/in_progress/awaiting_confirmation. Atomically cancelled/refunded with closed_at,
+        end retained assignment and refund 10 exactly once, notify helper when applicable. Retry cancelled returns
+        existing result. Completed/expired/disputed return 409; process an already-expired open request through
+        expiry/refund before deciding, committing expiry/refund even when this action returns 409. Active blocking
+        reports require moderation. Nonempty bodies and invalid IDs return 400; no Idempotency-Key required.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Requester cancels a request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /requests/{request_id}/messages:
+    get:
+      tags:
+      - Chat
+      summary: List messages for a request
+      operationId: listMessages
+      description: Requester and current/retained helper only; no helper assigned returns 403. Requester may see
+        messages across all assignments, helper only its current/retained assignment. Withdrawn helper has no access.
+        Newest first then ID; total counts authorized, unexpired assignment messages before pagination. Filter every
+        assignment at its ended_at +24h deadline, including withdrawn assignments in requester history, even while
+        another assignment is active. When all authorized messages have expired return items=[] and total=0 even
+        if physical purge is late; never restore purged chat from report
+        evidence. Invalid IDs/pagination and unsupported, empty or repeated query parameters return 400. If participants
+        change while acquiring ordered locks, return 409 REQUEST_CHANGED and reload. An empty page still returns
+        the full count of messages visible to the caller.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: List messages for a request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageList'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+      - Chat
+      summary: Send a text message
+      operationId: sendMessage
+      description: Requester/current helper only, in_progress or awaiting_confirmation. Bind message to current
+        assignment and derive sender from JWT. Idempotency-Key required, same input replays accessible resource
+        and different input returns 409. Create generic new-message notification for other participant if enabled;
+        do not copy message text to notification/logs/retry caches. Disputed/closed are read-only. Preserve exact
+        decoded text, including outer whitespace, Unicode composition and line endings; reject whitespace-only text,
+        NUL, invalid UTF-8, null, duplicate JSON keys and fields outside SendMessage. Hash request_id, the server-derived
+        current assignment_id and exact text in stable field order. A reused sender/key for another request, assignment
+        or text returns 409 IDEMPOTENCY_CONFLICT, even when the requester can still list the older assignment.
+        Check current participant access and retention before replay. Accessible retries may return their existing
+        message with 201 in disputed/closed states before the assignment's ended_at +24h, without new writes or notifications.
+        New messages in disputed/closed or blocked requests return 409 CHAT_READ_ONLY; after retention any send/replay
+        returns 409 CHAT_EXPIRED for otherwise authorized participants. A withdrawn helper receives 403. No query
+        parameters are accepted. Participant changes during locking return 409 REQUEST_CHANGED.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendMessage'
+      responses:
+        '201':
+          description: Send a text message
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /requests/{request_id}/reports:
+    post:
+      tags:
+      - Reports
+      summary: Report an issue with a request
+      operationId: reportRequest
+      description: Requester or a helper who participated in the relevant assignment may report, including after
+        withdrawal/closure, without restoring private chat access. Idempotency-Key required. Active coordination
+        reports may block settlement and set disputed while preserving held points; no automatic refund/credit or
+        suspension from merely filing a report. A trusted moderator resolves/dismisses reports and may settle/restore
+        an active request or suspend a confirmed serious violator. Reports on terminal requests do not reopen settled
+        points. Any evidence snapshot is selected/validated by the server and expires 180 days after resolution;
+        it is separate from chat retention. Without evidence, requester uses the current/retained assignment or
+        latest assignment if none is retained; helper uses its most recent assignment. A requester with no assignment
+        may report without blocking settlement. Only current-assignment participants may auto-block, using no_show in
+        in_progress, or missing_confirmation from the helper in awaiting_confirmation; evaluate additional reports
+        against disputed_from_status without overwriting it. Other reasons do not auto-block.
+        Normalize reason CRLF/CR to LF, trim outer whitespace and apply NFC before validation/hash; require 1..1000
+        Unicode characters, valid UTF-8 and no NUL. Reject null, duplicate JSON keys and unknown fields. message_ids
+        is an optional set of at most 20 distinct positive safe IDs; omission equals [], null is rejected and order
+        does not affect hashing. All selected messages must belong to one assignment in this request and remain
+        readable by the caller at creation, including the 24-hour chat deadline. Snapshot only selected ID, assignment,
+        sender ID, text and timestamp. Hash request_id, server-derived assignment_id, reason_code, canonical reason
+        and sorted message_ids. Replay checks the session and historical participation and returns the retained own
+        report with 201; it never recaptures evidence or restores chat. Different input/request with the same actor/key
+        returns 409 IDEMPOTENCY_CONFLICT. New evidence after chat expiry returns 409 CHAT_EXPIRED; missing messages
+        return 404 and messages outside caller scope return 403. No query parameters. Participant changes while locking
+        return 409 REQUEST_CHANGED. No automatic suspension or points adjustment merely for reporting.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportInput'
+      responses:
+        '201':
+          description: Report an issue with a request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    get:
+      tags:
+      - Reports
+      summary: List reports I submitted for this request
+      operationId: listMyRequestReports
+      description: Only return the callers reports; a former helper may read its own report status without regaining
+        private request or chat access. Never return another reporters identity/evidence. Newest first then ID;
+        total and page share one statement snapshot, including empty pages. Invalid IDs/pagination or unsupported,
+        empty or repeated query parameters return 400; participant changes while locking return 409 REQUEST_CHANGED.
+        Moderator tooling requires a current active DB moderator role and verified JWT read from stdin; no self-cases.
+        hold/release-hold require a reason and audit, at most one active hold per request and no automatic expiry.
+        Hold and blocking reports are independent. dismiss closes only the selected report; resolve closes it without
+        settlement and may be followed by a later complete/cancel without changing its resolution timestamp or evidence
+        deadline. Restore disputed_from_status only when no blockers remain and points are still held. complete/cancel
+        may resolve a selected report and settle in the same transaction only when no other report or hold blocks;
+        complete credits helper 10, cancel refunds requester 10, never twice. Permission checks, report/request state,
+        wallet, ledger, notification and audit changes are atomic. Evidence reads are audited and moderator-only;
+        unresolved reports/evidence are never automatically closed or purged. Evidence expires 180 days after resolution.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: My reports and resolution status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /notifications:
+    get:
+      tags:
+      - Notifications
+      summary: List my notifications
+      operationId: listNotifications
+      description: Sort newest first; the UI groups Today/Earlier using created_at. unread_count covers all of the
+        current user's notifications, not just the current page. The MVP uses in-app notifications and polling;
+        background push and device registration are not specified. notifications_enabled controls creation of new
+        notifications without deleting existing history.
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: List my notifications
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /notifications/read:
+    patch:
+      tags:
+      - Notifications
+      summary: Mark notifications as read
+      operationId: markNotificationsRead
+      description: Send the IDs of notifications to mark as read. The Mark as read button uses this endpoint for
+        the displayed notifications. Every ID must belong to the current user; if any ID does not, return 403 without
+        changing any item.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarkNotificationsRead'
+      responses:
+        '204':
+          description: Mark notifications as read
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /me/points:
+    get:
+      tags:
+      - Points
+      summary: Get point balance, statistics, and transaction history
+      operationId: getPointsWallet
+      description: One endpoint serves the wallet and View all history. limit/offset apply only to transactions,
+        sorted by created_at and ID descending; balance and statistics always cover all retained ledger records,
+        including entries whose request_id became null after request purge. Expire/refund the account's eligible
+        open requests before reading the wallet. Transaction descriptions are generic event labels and do not copy
+        request titles or private meeting details. The server records transactions when
+        requests are created, points are refunded, or completion is confirmed. There are no top-up, reward-redemption,
+        or manual point-adjustment APIs. Award 50 welcome points only once when an account is created.
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Get point balance, statistics, and transaction history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PointsWallet'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /requests/{request_id}/reviews:
+    get:
+      tags:
+      - Reviews
+      summary: List reviews for a completed request
+      operationId: listRequestReviews
+      description: Requester and retained helper of a completed request only. Public profiles expose aggregate rating/count,
+        not feedback text. Return the final assignment's retained reviews, newest first then ID. No query parameters
+        are accepted; invalid IDs or query parameters return 400. Participant changes during ordered locking return
+        409 REQUEST_CHANGED.
+      parameters:
+      - &id001
+        $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Reviews from the two participants
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+      - Reviews
+      summary: Review the other participant after completion
+      operationId: createRequestReview
+      description: Only the requester and retained final helper on a completed request may review each other, once
+        per reviewer/assignment. Derive reviewee server-side. No review for withdrawn, cancelled, expired or disputed
+        participation. Idempotency-Key required; replay same input, conflict for changed input or another review
+        from the same reviewer. No edits in MVP. Normalize feedback_text by converting CRLF/CR to LF, trimming outer
+        whitespace and applying NFC before validation and hashing; reject NUL and invalid UTF-8. Omission defaults
+        to an empty string; null, duplicate JSON keys and fields outside ReviewInput are rejected. Hash request_id,
+        server-derived final assignment_id, rating and normalized feedback_text in stable field order. Reusing an
+        actor/key for another input, request or assignment returns 409 IDEMPOTENCY_CONFLICT; a second review for the
+        same reviewer/assignment with a new key returns 409 REVIEW_ALREADY_EXISTS. Check session, completed state
+        and final-participant access before replay; return 201 with current display names and retained rating aggregates,
+        without creating another review. No query parameters are accepted. Participant changes during locking return
+        409 REQUEST_CHANGED.
+      parameters:
+      - *id001
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewInput'
+      responses:
+        '201':
+          description: Review recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    RequestId:
+      name: request_id
+      in: path
+      required: true
+      description: Request ID.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+        example: 1
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Number of items per page.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Offset:
+      name: offset
+      in: query
+      required: false
+      description: Number of items to skip before the current page.
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: A new random key per creation action, reused for retries of the same input. Bound to actor and
+        resource type for the lifetime of the retained resource. Use exactly one header with 16..64 visible ASCII
+        characters and no whitespace; the server does not trim the key. Different canonical input with the same key
+        returns 409. Replay reads current state and current access/retention, without caching response bodies.
+        Once the resource is purged, replay is not guaranteed and the key may create a new resource; clients should
+        generate a new key for a new action.
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 64
+        pattern: '^[!-~]{16,64}$'
+        example: c64ca2e0-dbb4-4e54-b875-78a646904818
+    LocationId:
+      name: location_id
+      in: query
+      required: false
+      description: Accepted only for nearby and required there. Selected active catalog location used as the distance
+        reference point; must belong to the campus query parameter. Omit for requested/helped.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+  responses:
+    BadRequest:
+      description: Invalid input or missing required information.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Not signed in, or the JWT is invalid or expired.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: The account is deleted/ineligible, suspension disallows this particular action, or the caller lacks permission.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: The requested resource was not found.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: The state disallows this action, another helper won, points are insufficient, active requests
+        prevent deletion, an email belongs to another identity, a deleted Google subject is inside its 180-day cooldown
+        (ACCOUNT_RECENTLY_DELETED), or an idempotency/review key conflicts.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TooManyRequests:
+      description: Too many sign-in attempts. Login permits 10 attempts per one-minute IP window per process; configure a shared gateway limit for multiple replicas.
+      headers:
+        Retry-After:
+          description: Seconds remaining before the current login window resets.
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ServerError:
+      description: Internal server error.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Error:
+      type: object
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+          example: INVALID_INPUT
+        message:
+          type: string
+          example: Please check the information you entered.
+    Point:
+      type: object
+      required:
+      - latitude
+      - longitude
+      properties:
+        latitude:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+          example: 10.880698
+        longitude:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+          example: 106.805107
+    Campus:
+      description: Campus 2 (Dong Hoa), the only campus supported by the MVP.
+      type: string
+      enum:
+      - donghoa
+      example: donghoa
+    Category:
+      type: string
+      enum:
+      - borrow_item
+      - directions
+      - small_task
+      example: borrow_item
+    RequestStatus:
+      type: string
+      enum:
+      - open
+      - in_progress
+      - awaiting_confirmation
+      - completed
+      - cancelled
+      - expired
+      - disputed
+    PublicUser:
+      type: object
+      required:
+      - id
+      - display_name
+      - is_verified
+      - rating_average
+      - rating_count
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1
+        display_name:
+          type: string
+          example: Orange Cat
+          description: Name resolved according to the user's identity display preference; deleted users always display Tài khoản đã xóa.
+        is_verified:
+          type: boolean
+          example: true
+          description: Backend confirms an eligible Google HCMUT email, not current enrollment or legal identity. False for a deleted user; no old identity is returned.
+        rating_average:
+          type: number
+          minimum: 1
+          maximum: 5
+          nullable: true
+          example: 4.5
+          description: Mean of retained eligible reviews, null when no ratings exist.
+        rating_count:
+          type: integer
+          minimum: 0
+          example: 2
+      description: Information visible to other users; excludes email and any real name the user has not chosen
+        to display.
+    Me:
+      type: object
+      required:
+      - id
+      - email
+      - nickname
+      - real_name
+      - display_name
+      - display_identity
+      - home_campus
+      - is_verified
+      - profile_completed
+      - share_approximate_location
+      - notifications_enabled
+      - available_to_help
+      - approximate_location
+      - location_updated_at
+      - available_location_id
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1
+        email:
+          type: string
+          format: email
+          example: student@hcmut.edu.vn
+        nickname:
+          type: string
+          nullable: true
+          example: Green Panda
+        real_name:
+          type: string
+          nullable: true
+          example: Nguyen Van A
+          description: Optional display name, not a legal identity verified by the university. Only public when
+            real-name display is selected.
+        display_name:
+          type: string
+          example: Green Panda
+        display_identity:
+          type: string
+          enum:
+          - nickname
+          - real_name
+        home_campus:
+          type: string
+          enum:
+          - donghoa
+          example: donghoa
+          nullable: true
+        is_verified:
+          type: boolean
+          example: true
+          description: Confirmed Google HCMUT email access, not legal identity or enrollment.
+        profile_completed:
+          type: boolean
+          example: true
+          description: A nickname and home campus are set; real_name is required when real-name display is selected.
+        share_approximate_location:
+          type: boolean
+          example: true
+        notifications_enabled:
+          type: boolean
+          example: true
+        available_to_help:
+          type: boolean
+          example: false
+        approximate_location:
+          allOf:
+          - $ref: '#/components/schemas/Point'
+          nullable: true
+          description: Public centroid derived from available_location_id, never submitted raw GPS.
+        location_updated_at:
+          type: string
+          format: date-time
+          nullable: true
+        available_location_id:
+          type: integer
+          format: int64
+          minimum: 1
+          nullable: true
+          description: Currently selected catalog area; null if not sharing/available or after expiry.
+    UpdateMe:
+      type: object
+      properties:
+        nickname:
+          type: string
+          minLength: 1
+          maxLength: 50
+          example: Green Panda
+        real_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Optional name for real-name display. Not a separately verified university identity.
+        display_identity:
+          type: string
+          enum:
+          - nickname
+          - real_name
+        home_campus:
+          type: string
+          enum:
+          - donghoa
+          example: donghoa
+        share_approximate_location:
+          type: boolean
+        notifications_enabled:
+          type: boolean
+        available_to_help:
+          type: boolean
+          description: Availability toggle; enabling requires sharing consent and a valid selected catalog location.
+        available_location_id:
+          type: integer
+          format: int64
+          minimum: 1
+          nullable: true
+          description: Selected active catalog location, accepted only with sharing consent and availability. Enabling
+            availability requires a valid selected location.
+      minProperties: 1
+      description: Patch only supplied fields. Server rejects protected fields (status, role, balance, is_verified),
+        incomplete real-name display or location without sharing consent/availability. Disabling sharing or availability
+        clears location. Only available_location_id accepts null, and clearing it requires availability to be off.
+        Selecting a non-null location while disabling sharing or availability is rejected. Names must contain
+        non-whitespace text; supplied text is stored without trimming. Text fields reject NUL characters.
+      additionalProperties: false
+    AuthSession:
+      type: object
+      required:
+      - access_token
+      - token_type
+      - expires_in
+      - user
+      properties:
+        access_token:
+          type: string
+          description: 'JWT used in Authorization: Bearer <token>.'
+        token_type:
+          type: string
+          enum:
+          - Bearer
+        expires_in:
+          type: integer
+          minimum: 1
+          example: 3600
+        user:
+          $ref: '#/components/schemas/Me'
+    Location:
+      type: object
+      required:
+      - id
+      - campus
+      - name
+      - approximate_location
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1
+        campus:
+          type: string
+          enum:
+          - donghoa
+          example: donghoa
+        name:
+          type: string
+          example: Building H2
+        approximate_location:
+          $ref: '#/components/schemas/Point'
+      description: An active catalog campus area/building with a public centroid, not a room or exact user location.
+    RequestLocationInput:
+      type: object
+      required:
+      - location_id
+      - meeting_details
+      additionalProperties: false
+      properties:
+        location_id:
+          type: integer
+          format: int64
+          minimum: 1
+          description: An existing active catalog location; server derives campus, label and public coordinates.
+        meeting_details:
+          type: string
+          minLength: 1
+          maxLength: 300
+          example: Meet in the public lobby near the elevator.
+          description: Private instructions, omitted for nonparticipants and after retention expiry.
+    RequestLocation:
+      type: object
+      required:
+      - location_id
+      - campus
+      - approximate_label
+      - approximate_location
+      properties:
+        campus:
+          type: string
+          enum:
+          - donghoa
+          example: donghoa
+        approximate_label:
+          type: string
+          example: Building H2
+        approximate_location:
+          $ref: '#/components/schemas/Point'
+        meeting_details:
+          type: string
+          example: Room 302, lobby near the elevator.
+          description: Private instructions for requester and current/retained helper only; requester may view before
+            acceptance. Requester sees the request copy until closed_at +24 hours; helper sees only its assignment
+            snapshot until ended_at +24 hours. Purging an older assignment never removes a current assignment's details.
+        location_id:
+          type: integer
+          format: int64
+          minimum: 1
+      description: Public catalog label/centroid. Private meeting_details is included only for the requester or
+        assigned/retained helper, subject to the request/assignment-specific retention deadline. No exact coordinates are stored.
+    CreateRequest:
+      type: object
+      required:
+      - title
+      - location
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 150
+          example: Borrow a Casio fx-580 calculator
+        description:
+          type: string
+          maxLength: 2000
+          example: I need to borrow a calculator for about an hour.
+        category:
+          type: string
+          enum:
+          - borrow_item
+          - directions
+          - small_task
+          example: borrow_item
+          default: small_task
+          description: Optional request category; defaults to small_task.
+        estimated_minutes:
+          type: integer
+          minimum: 1
+          default: 10
+          example: 10
+          maximum: 1440
+        location:
+          $ref: '#/components/schemas/RequestLocationInput'
+      description: Publish directly after local input/preview. Server sets reward 10 and original acceptance deadline
+        30 minutes. Up to 3 active requests per requester. Content screening checks title, description and private
+        meeting_details for explicit academic-integrity violations before deducting points. Only omitted optional
+        fields receive defaults; explicit null and duplicate JSON keys are rejected. Text fields use Unicode NFC,
+        LF line endings and trimmed outer whitespace; internal whitespace and case are preserved. Title and meeting_details
+        must remain nonempty, and text cannot contain NUL characters.
+      additionalProperties: false
+    HelpRequest:
+      type: object
+      required:
+      - id
+      - title
+      - description
+      - category
+      - estimated_minutes
+      - status
+      - requester
+      - helper
+      - location
+      - reward_points
+      - created_at
+      - expires_at
+      - accepted_at
+      - helper_done_at
+      - completed_at
+      - closed_at
+      - disputed_from_status
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1
+        title:
+          type: string
+          example: Borrow a Casio fx-580 calculator
+        description:
+          type: string
+          example: I need to borrow a calculator for about an hour.
+        category:
+          type: string
+          enum:
+          - borrow_item
+          - directions
+          - small_task
+          example: borrow_item
+        estimated_minutes:
+          type: integer
+          example: 10
+        status:
+          type: string
+          enum:
+          - open
+          - in_progress
+          - awaiting_confirmation
+          - completed
+          - cancelled
+          - expired
+          - disputed
+        requester:
+          $ref: '#/components/schemas/PublicUser'
+        helper:
+          allOf:
+          - $ref: '#/components/schemas/PublicUser'
+          nullable: true
+        location:
+          $ref: '#/components/schemas/RequestLocation'
+        distance_m:
+          type: number
+          minimum: 0
+          example: 120
+          description: Approximate centroid distance from the selected reference location, included on nearby list
+            responses. It is not live GPS distance.
+        reward_points:
+          type: integer
+          enum:
+          - 10
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+          description: 'Acceptance deadline: created_at + 30 minutes. Automatic expiry applies only while no helper
+            is assigned.'
+        accepted_at:
+          type: string
+          format: date-time
+          nullable: true
+        helper_done_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        closed_at:
+          type: string
+          format: date-time
+          nullable: true
+        notified_helper_count:
+          type: integer
+          minimum: 0
+          description: Number of eligible helpers for whom notifications were created at submission. Returned only
+            to the requester; does not confirm push delivery to devices.
+        disputed_from_status:
+          type: string
+          nullable: true
+          enum:
+          - open
+          - in_progress
+          - awaiting_confirmation
+          description: Previous state when an active dispute blocks settlement, otherwise null.
+    Message:
+      type: object
+      required:
+      - id
+      - request_id
+      - sender
+      - text
+      - created_at
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1
+        request_id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1
+        sender:
+          $ref: '#/components/schemas/PublicUser'
+        text:
+          type: string
+          example: I am in the Building H2 lobby.
+        created_at:
+          type: string
+          format: date-time
+    SendMessage:
+      type: object
+      additionalProperties: false
+      required:
+      - text
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Exact decoded UTF-8 text is preserved; must contain non-whitespace text and no NUL.
+          example: I am in the Building H2 lobby.
+    Notification:
+      type: object
+      required:
+      - id
+      - type
+      - title
+      - body
+      - request_id
+      - read_at
+      - created_at
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1
+        type:
+          type: string
+          enum:
+          - nearby_request
+          - request_accepted
+          - new_message
+          - helper_done
+          - request_completed
+          - points_received
+          - request_cancelled
+          - helper_withdrew
+          - report_updated
+        title:
+          type: string
+          example: New request near you
+        body:
+          type: string
+          example: Borrow a Casio calculator · 120m away · +10 points
+          description: Minimal notification text. Never copy a chat message, email or private meeting instruction
+            here.
+        request_id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1
+          nullable: true
+          description: Null when the related request has been deleted; notification history is retained.
+        read_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+    MarkNotificationsRead:
+      type: object
+      required:
+      - ids
+      properties:
+        ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+            example: 1
+      description: Send IDs of the displayed unread notifications. Only the owner's notifications are updated; repeating
+        the call has no additional effect.
+    PointTransaction:
+      type: object
+      required:
+      - id
+      - request_id
+      - description
+      - amount
+      - type
+      - created_at
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1
+        request_id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1
+          nullable: true
+        description:
+          type: string
+          example: Help completed
+          description: Generic event label; excludes request titles and private meeting details.
+        amount:
+          type: integer
+          example: 10
+          description: 'Signed point amount: request creation -10, refund +10, completed help +10, and welcome bonus
+            +50.'
+        type:
+          type: string
+          enum:
+          - welcome_bonus
+          - request_created
+          - request_refunded
+          - help_completed
+        created_at:
+          type: string
+          format: date-time
+    ReportInput:
+      type: object
+      required:
+      - reason
+      - reason_code
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          example: The helper did not arrive at the meeting point.
+        reason_code: &id002
+          type: string
+          enum:
+          - no_show
+          - missing_confirmation
+          - harassment
+          - academic_integrity
+          - other
+        message_ids:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+          description: Optional selected messages as minimal evidence; server validates caller access and assignment
+            scope. Cannot reference purged chat or submit arbitrary evidence JSON.
+      additionalProperties: false
+    Report:
+      type: object
+      required:
+      - id
+      - request_id
+      - reason
+      - created_at
+      - reason_code
+      - status
+      - resolved_at
+      - resolution
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1
+        request_id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1
+        reason:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        reason_code: *id002
+        status:
+          type: string
+          enum:
+          - open
+          - under_review
+          - resolved
+          - dismissed
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+        resolution:
+          type: string
+          nullable: true
+    RequestList:
+      type: object
+      required:
+      - items
+      - total
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/HelpRequest'
+        total:
+          type: integer
+          minimum: 0
+          example: 3
+    MessageList:
+      type: object
+      required:
+      - items
+      - total
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Message'
+        total:
+          type: integer
+          minimum: 0
+          example: 3
+    ContactList:
+      type: object
+      required:
+      - items
+      - total
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicUser'
+        total:
+          type: integer
+          minimum: 0
+          example: 3
+    NotificationList:
+      type: object
+      required:
+      - items
+      - total
+      - unread_count
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+        total:
+          type: integer
+          minimum: 0
+        unread_count:
+          type: integer
+          minimum: 0
+    PointsWallet:
+      type: object
+      required:
+      - balance
+      - request_cost
+      - helped_count
+      - requested_count
+      - transactions
+      - total_transactions
+      properties:
+        balance:
+          type: integer
+          minimum: 0
+          example: 120
+        request_cost:
+          type: integer
+          enum:
+          - 10
+        helped_count:
+          type: integer
+          minimum: 0
+          example: 8
+          description: Completed help counted from retained help_completed ledger entries; not just the current
+            history page.
+        requested_count:
+          type: integer
+          minimum: 0
+          example: 3
+          description: All submitted requests, across statuses, counted from retained request_created ledger entries;
+            not just the current history page.
+        transactions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PointTransaction'
+        total_transactions:
+          type: integer
+          minimum: 0
+    GoogleLogin:
+      type: object
+      required:
+      - id_token
+      additionalProperties: false
+      properties:
+        id_token:
+          type: string
+          minLength: 1
+          description: Google ID token issued for an allowed OAuth client. The backend verifies it; do not send
+            a self-reported email or plain Google user ID.
+    DeleteAccount:
+      type: object
+      required:
+      - id_token
+      additionalProperties: false
+      properties:
+        id_token:
+          type: string
+          minLength: 1
+          description: Valid Google ID token for the same subject with iat no older than five minutes; used to reauthenticate
+            account deletion.
+    ReportList:
+      type: object
+      required:
+      - items
+      - total
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Report'
+        total:
+          type: integer
+          minimum: 0
+    ReviewInput:
+      type: object
+      required:
+      - rating
+      additionalProperties: false
+      properties:
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        feedback_text:
+          type: string
+          maxLength: 1000
+          default: ''
+          description: Optional feedback, normalized CRLF/CR to LF, outer whitespace trimmed and NFC applied before
+            validation and hashing. At most 1000 Unicode characters after normalization; empty is allowed, null,
+            NUL and invalid UTF-8 are rejected.
+    Review:
+      type: object
+      required:
+      - id
+      - request_id
+      - reviewer
+      - reviewee
+      - rating
+      - feedback_text
+      - created_at
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        request_id:
+          type: integer
+          format: int64
+          minimum: 1
+        reviewer:
+          $ref: '#/components/schemas/PublicUser'
+        reviewee:
+          $ref: '#/components/schemas/PublicUser'
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        feedback_text:
+          type: string
+          maxLength: 1000
+        created_at:
+          type: string
+          format: date-time
+    ReviewList:
+      type: object
+      required:
+      - items
+      - total
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Review'
+        total:
+          type: integer
+          minimum: 0

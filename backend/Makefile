@@ -1,16 +1,29 @@
-.PHONY: wire docs build up down run test fmt clean update
+.PHONY: wire docs build migrate migrate-status catalog up down run test fmt clean update
 
 wire:
 	@echo "==> Generating Wire..."
-	@go generate ./cmd/server
+	@go tool wire ./cmd/server
 
 docs:
-	@echo "==> Generating Swagger docs..."
-	@swag init -g main.go --dir ./cmd/server,./internal --output ./docs
+	@echo "==> Synchronizing Swagger with the target OpenAPI contract..."
+	@go run ./cmd/specgen
 
 build:
 	@echo "==> Building application..."
 	@go build -o ./bin/server.exe ./cmd/server
+	@go build -o ./bin/migrate.exe ./cmd/migrate
+	@go build -o ./bin/catalog.exe ./cmd/catalog
+	@go build -o ./bin/moderate.exe ./cmd/moderate
+	@go build -o ./bin/maintain.exe ./cmd/maintain
+
+catalog:
+	@go run ./cmd/catalog -file data/locations.json
+
+migrate:
+	@go run ./cmd/migrate up
+
+migrate-status:
+	@go run ./cmd/migrate status
 
 up:
 	@echo "==> Building and starting API, PostgreSQL..."
