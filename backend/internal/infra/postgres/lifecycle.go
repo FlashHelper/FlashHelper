@@ -103,7 +103,7 @@ func (r *lifecycleRepository) CreateAssignment(ctx context.Context, requestID, h
 }
 
 func (r *lifecycleRepository) EndAssignment(ctx context.Context, id int64, withdrawn bool, now time.Time) error {
-	_, err := r.tx.Exec(ctx, `UPDATE request_assignments SET ended_at=$2,withdrawn_at=CASE WHEN $3 THEN $2 ELSE NULL END WHERE id=$1`, id, now, withdrawn)
+	_, err := r.tx.Exec(ctx, `UPDATE request_assignments SET ended_at=$2,withdrawn_at=CASE WHEN $3 THEN $2::timestamptz ELSE NULL END WHERE id=$1`, id, now, withdrawn)
 	return err
 }
 
