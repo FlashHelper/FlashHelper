@@ -1,0 +1,43 @@
+{
+  "expo": {
+    "name": "FlashHelper",
+    "slug": "flashhelper",
+    "version": "1.0.0",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "com.flashhelper.app",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.flashhelper.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#153A35",
+        "foregroundImage": "./assets/android-icon-foreground.png"
+      }
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#153A35",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160
+        }
+      ],
+      "expo-font",
+      "expo-image"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "c90e1a68-2c32-4ad6-b117-0877a7ad5e8c"
+      }
+    }
+  }
+}
