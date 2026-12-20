@@ -16,4 +16,15 @@ export const api = createApi({
     })
     : async () => ({ error: { status: 'CUSTOM_ERROR', error: apiConfigError } }),
   endpoints: () => ({}),
+  tagTypes: ['Request', 'Messages', 'Reports', 'Notifications', 'Points'],
 });
+
+export function isUnauthorized(error: unknown) {
+  return typeof error === 'object' && error !== null && 'status' in error && error.status === 401;
+}
+
+export function apiErrorCode(error: unknown) {
+  if (typeof error !== 'object' || error === null || !('data' in error)) return undefined;
+  const { data } = error;
+  return typeof data === 'object' && data !== null && 'code' in data ? data.code : undefined;
+}

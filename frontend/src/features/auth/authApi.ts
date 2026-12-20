@@ -1,9 +1,21 @@
 import { apiBaseUrl, apiConfigError } from '@/config/env';
 import { api } from '@/services/api';
-import { saveAccessToken } from './accessToken';
+import { currentAccessToken, saveAccessToken } from './accessToken';
 import type { ProfileAccount, ProfileUpdate } from './profileForm';
 
-export type Me = ProfileAccount & { profile_completed: boolean };
+export type Me = ProfileAccount & {
+  id: number;
+  display_name: string;
+  profile_completed: boolean;
+  notifications_enabled: boolean;
+  available_to_help: boolean;
+  available_location_id: number | null;
+  location_updated_at: string | null;
+};
+
+export type AvailabilityUpdate =
+  | { available_to_help: false }
+  | { available_to_help: true; available_location_id: number; share_approximate_location?: true };
 
 type AuthSession = { access_token: string; user: Me };
 
@@ -12,8 +24,19 @@ export const profileApi = api.injectEndpoints({
     getMe: build.query<Me, void>({
       query: () => 'me',
     }),
-    updateMe: build.mutation<Me, ProfileUpdate>({
+    updateMe: build.mutation<Me, ProfileUpdate | AvailabilityUpdate | { notifications_enabled: boolean }>({
       query: (body) => ({ url: 'me', method: 'PATCH', body }),
+      async onQueryStarted(_body, { dispatch, queryFulfilled }): Promise<void> {
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(profileApi.util.updateQueryData('getMe', undefined, () => data));
+        } catch {
+          // Keep the last confirmed profile when a patch fails.
+        }
+      },
+    }),
+    logout: build.mutation<null, void>({
+      query: () => ({ url: 'auth/logout', method: 'POST' }),
     }),
   }),
 });
@@ -40,6 +63,30 @@ export async function signInToFlashHelper(idToken: string): Promise<Me> {
     const session = (await response.json()) as AuthSession;
     await saveAccessToken(session.access_token);
     return session.user;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+// Keep the short-lived Google proof out of Redux actions and mutation caches.
+export async function deleteFlashHelperAccount(idToken: string): Promise<void> {
+  if (!apiBaseUrl) throw new Error(apiConfigError);
+  const token = currentAccessToken();
+  if (!token) throw { status: 401 };
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(`${apiBaseUrl}/me`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id_token: idToken }),
+      signal: controller.signal,
+    });
+    if (response.status !== 204) {
+      const data: unknown = await response.json().catch(() => undefined);
+      throw { status: response.status, data };
+    }
   } finally {
     clearTimeout(timeout);
   }

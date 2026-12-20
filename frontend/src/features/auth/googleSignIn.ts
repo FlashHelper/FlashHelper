@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 
 export const isExpoGo = isRunningInExpoGo();
 
-export async function requestGoogleIdToken(): Promise<string | null> {
+export async function requestGoogleIdToken({ reauthenticate = false } = {}): Promise<string | null> {
   const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim();
   const iosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim();
 
@@ -15,6 +15,8 @@ export async function requestGoogleIdToken(): Promise<string | null> {
   if (Platform.OS === 'android') {
     await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
   }
+
+  if (reauthenticate) await GoogleSignin.signOut();
 
   const result = await GoogleSignin.signIn();
   if (!isSuccessResponse(result)) return null;

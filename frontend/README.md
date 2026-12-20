@@ -16,7 +16,11 @@ Trên PowerShell, dùng `Copy-Item .env.example .env.local` khi chưa có file c
 
 ### Xem thử luồng bắt đầu trên Expo Go
 
-Chạy `npm start -- --go --lan` và quét mã QR bằng thiết bị cùng mạng Wi-Fi. Sau ba trang giới thiệu hoặc nút **Skip**, chọn **Đăng nhập với tài khoản HCMUT** rồi **Xem thử** để mở hồ sơ mẫu. Bạn có thể chỉnh nickname, đổi cách hiển thị danh tính, bật/tắt chia sẻ vị trí và bấm **Hoàn tất**. Phiên xem thử dùng dữ liệu trong bộ nhớ và không gọi API.
+Chạy `npm start -- --go --lan` và quét mã QR bằng thiết bị cùng mạng Wi-Fi. Sau ba trang giới thiệu hoặc nút **Skip**, chọn **Đăng nhập với tài khoản HCMUT** rồi **Xem thử** để mở hồ sơ mẫu. Bấm **Hoàn tất** để vào Trang chủ, chọn địa điểm Đông Hòa, lọc yêu cầu gần bạn và nhận giúp một yêu cầu mẫu. Trong tab **Yêu cầu**, chọn **Đang giúp** hoặc **Chờ xác nhận** để mở lại lượt hỗ trợ. Chọn **Đã nhờ** để thử luồng tạo, hủy hoặc xác nhận hoàn thành yêu cầu. Phiên xem thử dùng dữ liệu trong bộ nhớ và không gọi API.
+
+Chạm nút chuông để xem thông báo mẫu, đánh dấu đã đọc và mở yêu cầu liên quan. Từ một lượt hỗ trợ mẫu đang diễn ra, mở **Trò chuyện** để thử gửi tin nhắn.
+
+Mở tab **Điểm thưởng** để xem ví và dùng **Xem tất cả** để tải thêm giao dịch. Bấm vào một ô thống kê, hoặc chọn **Lịch sử** trong tab **Yêu cầu**, để xem các yêu cầu theo tháng ở hai vai trò **Đã nhờ** và **Đã giúp**.
 
 Khi điện thoại không truy cập được địa chỉ LAN, dùng `npm start -- --go --tunnel ngrok` để tạo mã QR qua Internet. Expo CLI dùng `@expo/ngrok` cho chế độ này.
 

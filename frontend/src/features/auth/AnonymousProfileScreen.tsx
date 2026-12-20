@@ -11,6 +11,7 @@ type AnonymousProfileScreenProps = {
   account: ProfileAccount;
   error: string | null;
   loading: boolean;
+  editing?: boolean;
   onSave: (profile: ProfileUpdate) => void;
 };
 
@@ -19,7 +20,7 @@ const identityOptions = [
   { value: 'real_name', label: 'Tên thật', hint: 'Hiện tên thật bạn nhập bên dưới' },
 ] as const;
 
-export function AnonymousProfileScreen({ account, error, loading, onSave }: AnonymousProfileScreenProps) {
+export function AnonymousProfileScreen({ account, error, loading, editing = false, onSave }: AnonymousProfileScreenProps) {
   const [draft, setDraft] = useState<ProfileDraft>({
     nickname: account.nickname ?? '',
     realName: account.real_name ?? '',
@@ -36,13 +37,13 @@ export function AnonymousProfileScreen({ account, error, loading, onSave }: Anon
   }
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <SafeAreaView style={styles.screen} edges={editing ? ['left', 'right', 'bottom'] : undefined}>
       <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-          <View style={styles.intro}>
+          {!editing && <View style={styles.intro}>
             <Text accessibilityRole="header" style={styles.title}>Tạo hồ sơ</Text>
             <Text style={styles.description}>Bạn có thể giúp và nhờ giúp mà không cần lộ tên thật.</Text>
-          </View>
+          </View>}
 
           <View style={styles.verifiedCard}>
             <View style={styles.flex}>
@@ -60,6 +61,7 @@ export function AnonymousProfileScreen({ account, error, loading, onSave }: Anon
               <Text style={styles.fieldLabel}>Nickname *</Text>
               <TextInput
                 accessibilityLabel="Nickname"
+                editable={!loading}
                 maxLength={100}
                 onChangeText={(nickname) => { setValidationError(null); setDraft({ ...draft, nickname }); }}
                 placeholder="Gấu Trúc Xanh"
@@ -94,7 +96,7 @@ export function AnonymousProfileScreen({ account, error, loading, onSave }: Anon
             {identityOptions.map(({ value, label, hint }) => {
               const selected = draft.displayIdentity === value;
               return (
-                <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: selected }}
+                <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: selected, disabled: loading }} disabled={loading}
                   onPress={() => { setValidationError(null); setDraft({ ...draft, displayIdentity: value }); }}
                   style={[styles.radioRow, value === 'nickname' && styles.radioDivider]}>
                   <View style={styles.flex}>
@@ -110,6 +112,7 @@ export function AnonymousProfileScreen({ account, error, loading, onSave }: Anon
                 <Text style={styles.fieldLabel}>Tên thật *</Text>
                 <TextInput
                   accessibilityLabel="Tên thật"
+                  editable={!loading}
                   autoCapitalize="words"
                   maxLength={200}
                   onChangeText={(realName) => { setValidationError(null); setDraft({ ...draft, realName }); }}
@@ -127,6 +130,7 @@ export function AnonymousProfileScreen({ account, error, loading, onSave }: Anon
             </View>
             <Switch
               accessibilityLabel="Chia sẻ vị trí gần đúng"
+              disabled={loading}
               value={draft.shareApproximateLocation}
               onValueChange={(shareApproximateLocation) => setDraft({ ...draft, shareApproximateLocation })}
               trackColor={{ false: '#C5C6D0', true: authColors.primary }}
@@ -136,7 +140,7 @@ export function AnonymousProfileScreen({ account, error, loading, onSave }: Anon
           </View>
 
           {(validationError || error) && <Text accessibilityRole="alert" style={styles.error}>{validationError || error}</Text>}
-          <PrimaryButton label="Hoàn tất" busy={loading} onPress={submit} />
+          <PrimaryButton label={editing ? 'Lưu thay đổi' : 'Hoàn tất'} busy={loading} onPress={submit} />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
