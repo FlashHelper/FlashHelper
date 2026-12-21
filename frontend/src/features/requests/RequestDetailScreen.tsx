@@ -127,7 +127,9 @@ export function RequestDetailScreen({ requestId, distance, referenceLabel, signe
         ) : !owner ? (
           <HelperRequestContent request={request} signedInId={signedInId} distance={distance} referenceLabel={referenceLabel}
             busy={busy} action={helping.isLoading ? helping.originalArgs?.action : undefined} error={actionError}
-            onAction={confirmHelpAction} onBack={onBack} onChat={() => { if (!pending.current) onOpenSupport('chat'); }} />
+            onAction={confirmHelpAction} onBack={onBack}
+            onChat={() => { if (!pending.current) onOpenSupport('chat'); }}
+            onReport={() => { if (!pending.current) onOpenSupport('report'); }} />
         ) : (
           <>
             {owner && request.status === 'open' ? <WaitingForHelper request={request} live={pollingInterval > 0} /> : (

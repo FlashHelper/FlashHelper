@@ -33,7 +33,8 @@ export type HelpRequest = {
 type Page<T> = { items: T[]; total: number };
 export type RequestMessage = { id: number; request_id: number; text: string; sender: PublicUser; created_at: string };
 
-export type ReportReason = 'no_show' | 'harassment' | 'academic_integrity' | 'other';
+export type ReportReason = 'no_show' | 'missing_confirmation' | 'harassment' | 'academic_integrity' | 'other';
+export type ReportBody = { reason_code: ReportReason; reason: string; message_ids?: number[] };
 type Report = { id: number; reason: string; status: 'open' | 'under_review' | 'resolved' | 'dismissed'; created_at: string; resolution: string | null };
 
 const pageOptions = {
@@ -123,9 +124,14 @@ export const requestsApi = api.injectEndpoints({
       keepUnusedDataFor: 0,
       providesTags: (_result, _error, id) => [{ type: 'Reports', id }],
     }),
-    reportRequest: build.mutation<Report, { id: number; body: { reason_code: ReportReason; reason: string }; key: string }>({
+    reportRequest: build.mutation<Report, { id: number; body: ReportBody; key: string }>({
       query: ({ id, body, key }) => ({ url: `requests/${id}/reports`, method: 'POST', body, headers: { 'Idempotency-Key': key } }),
-      invalidatesTags: (_result, _error, { id }) => [{ type: 'Reports', id }, { type: 'Request', id }, { type: 'Request', id: 'REQUESTED' }],
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: 'Reports', id },
+        { type: 'Request', id },
+        { type: 'Request', id: 'REQUESTED' },
+        { type: 'Request', id: 'HELPED' },
+      ],
     }),
   }),
 });

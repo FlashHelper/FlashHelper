@@ -20,9 +20,10 @@ type Props = {
   onAction: (action: HelperAction) => void;
   onBack: () => void;
   onChat: () => void;
+  onReport: () => void;
 };
 
-export function HelperRequestContent({ request, signedInId, referenceLabel, distance, busy, action, error, onAction, onBack, onChat }: Props) {
+export function HelperRequestContent({ request, signedInId, referenceLabel, distance, busy, action, error, onAction, onBack, onChat, onReport }: Props) {
   const assigned = request.helper?.id === signedInId;
   const allowed = helperActions(request, signedInId);
   const remaining = remainingMinutes(request.expires_at, Date.now());
@@ -106,6 +107,12 @@ export function HelperRequestContent({ request, signedInId, referenceLabel, dist
           onPress={onBack} style={styles.secondary}>
           <Image source={require('../../../assets/requester/back.svg')} style={styles.backIcon} />
           <Text style={styles.label}>Quay lại danh sách</Text>
+        </Pressable>
+      )}
+      {assigned && (
+        <Pressable accessibilityRole="button" disabled={action !== undefined} accessibilityState={{ disabled: action !== undefined }}
+          onPress={onReport} style={styles.secondary}>
+          <Text style={styles.label}>Báo cáo yêu cầu này</Text>
         </Pressable>
       )}
     </>
