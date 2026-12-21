@@ -39,7 +39,7 @@ func (s *reviewStub) Create(_ context.Context, session domain.Session, id int64,
 }
 
 func reviewRouter(stub *reviewStub, auth *authStub) http.Handler {
-	return NewRouter(&config.Config{}, NewAuthHandler(auth, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil), NewNotificationHandler(nil), NewReviewHandler(stub), NewReportHandler(nil), NewAccountHandler(nil))
+	return NewRouter(&config.Config{}, NewAuthHandler(auth, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil), NewNotificationHandler(nil), NewReviewHandler(stub), NewReportHandler(nil), NewAccountHandler(nil), nil, nil)
 }
 
 func reviewPost(router http.Handler, path, body string, keys ...string) *httptest.ResponseRecorder {

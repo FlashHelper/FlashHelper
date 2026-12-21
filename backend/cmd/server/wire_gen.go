@@ -9,6 +9,7 @@ package main
 import (
 	"FlashHelper/internal/config"
 	"FlashHelper/internal/delivery/http"
+	"FlashHelper/internal/infra"
 	"FlashHelper/internal/infra/academic"
 	"FlashHelper/internal/infra/auth"
 	"FlashHelper/internal/infra/postgres"
@@ -59,13 +60,19 @@ func InitializeServer(ctx context.Context, cfg *config.Config) (*Application, fu
 	reportHandler := http.NewReportHandler(reports)
 	accounts := usecase.NewAccounts(google, transactions, v)
 	accountHandler := http.NewAccountHandler(accounts)
-	engine := http.NewRouter(cfg, authHandler, profileHandler, requestHandler, lifecycleHandler, queryHandler, chatHandler, notificationHandler, reviewHandler, reportHandler, accountHandler)
+	sentryReporter, cleanup2, err := infra.NewSentryReporter(cfg)
+	if err != nil {
+		cleanup()
+		return nil, nil, err
+	}
+	engine := http.NewRouter(cfg, authHandler, profileHandler, requestHandler, lifecycleHandler, queryHandler, chatHandler, notificationHandler, reviewHandler, reportHandler, accountHandler, pool, sentryReporter)
 	application := &Application{
 		Router:        engine,
 		Notifications: notifications,
 		Lifecycle:     lifecycle,
 	}
 	return application, func() {
+		cleanup2()
 		cleanup()
 	}, nil
 }

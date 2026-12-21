@@ -26,6 +26,7 @@ type Config struct {
 	JWTIssuer            string
 	JWTAudience          string
 	TrustedProxies       []string
+	SentryDSN            string
 }
 
 func LoadConfig() (*Config, error) {
@@ -47,6 +48,7 @@ func LoadConfig() (*Config, error) {
 		JWTIssuer:            os.Getenv("JWT_ISSUER"),
 		JWTAudience:          os.Getenv("JWT_AUDIENCE"),
 		TrustedProxies:       splitList(os.Getenv("TRUSTED_PROXIES")),
+		SentryDSN:            strings.TrimSpace(os.Getenv("SENTRY_DSN")),
 	}
 	if origins := os.Getenv("CORS_ORIGINS"); strings.TrimSpace(origins) != "" {
 		for _, origin := range strings.Split(origins, ",") {

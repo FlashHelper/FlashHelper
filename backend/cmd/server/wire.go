@@ -9,12 +9,14 @@ import (
 
 	"FlashHelper/internal/config"
 	httpdelivery "FlashHelper/internal/delivery/http"
+	"FlashHelper/internal/infra"
 	"FlashHelper/internal/infra/academic"
 	authinfra "FlashHelper/internal/infra/auth"
 	"FlashHelper/internal/infra/postgres"
 	"FlashHelper/internal/usecase"
 
 	"github.com/google/wire"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func InitializeServer(ctx context.Context, cfg *config.Config) (*Application, func(), error) {
@@ -66,6 +68,9 @@ func InitializeServer(ctx context.Context, cfg *config.Config) (*Application, fu
 		usecase.NewAccounts,
 		wire.Bind(new(httpdelivery.AccountService), new(*usecase.Accounts)),
 		httpdelivery.NewAccountHandler,
+		wire.Bind(new(httpdelivery.HealthChecker), new(*pgxpool.Pool)),
+		infra.NewSentryReporter,
+		wire.Bind(new(httpdelivery.ErrorReporter), new(*infra.SentryReporter)),
 		httpdelivery.NewRouter,
 		wire.Struct(new(Application), "*"),
 	)

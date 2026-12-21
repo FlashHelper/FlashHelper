@@ -24,7 +24,7 @@ func TestRouterDoesNotLogSensitiveQuery(t *testing.T) {
 	previous := gin.DefaultWriter
 	gin.DefaultWriter = &output
 	t.Cleanup(func() { gin.DefaultWriter = previous })
-	router := NewRouter(&config.Config{}, NewAuthHandler(&authStub{}, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil), NewNotificationHandler(nil), NewReviewHandler(nil), NewReportHandler(nil), NewAccountHandler(nil))
+	router := NewRouter(&config.Config{}, NewAuthHandler(&authStub{}, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil), NewNotificationHandler(nil), NewReviewHandler(nil), NewReportHandler(nil), NewAccountHandler(nil), nil, nil)
 	for _, test := range []struct {
 		method, path string
 		status       int
@@ -127,7 +127,7 @@ func TestErrorResponses(t *testing.T) {
 
 func TestRouterErrorsAndCORS(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	router := NewRouter(&config.Config{CORSOrigins: []string{"http://localhost:5173"}}, NewAuthHandler(nil, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil), NewNotificationHandler(nil), NewReviewHandler(nil), NewReportHandler(nil), NewAccountHandler(nil))
+	router := NewRouter(&config.Config{CORSOrigins: []string{"http://localhost:5173"}}, NewAuthHandler(nil, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil), NewNotificationHandler(nil), NewReviewHandler(nil), NewReportHandler(nil), NewAccountHandler(nil), nil, nil)
 	router.GET("/panic-test", func(c *gin.Context) { panic("private panic value") })
 	for _, test := range []struct {
 		method, path string
@@ -174,7 +174,7 @@ func TestCORSErrorSchemaAndAllowedRequests(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			stub := &authStub{}
-			router := NewRouter(&config.Config{CORSOrigins: []string{"http://localhost:5173"}}, NewAuthHandler(stub, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil), NewNotificationHandler(nil), NewReviewHandler(nil), NewReportHandler(nil), NewAccountHandler(nil))
+			router := NewRouter(&config.Config{CORSOrigins: []string{"http://localhost:5173"}}, NewAuthHandler(stub, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil), NewNotificationHandler(nil), NewReviewHandler(nil), NewReportHandler(nil), NewAccountHandler(nil), nil, nil)
 			request := httptest.NewRequest(test.method, "/api/v1/auth/google", strings.NewReader(`{"id_token":"token"}`))
 			request.Header.Set("Content-Type", "application/json")
 			request.Header.Set("Origin", test.origin)

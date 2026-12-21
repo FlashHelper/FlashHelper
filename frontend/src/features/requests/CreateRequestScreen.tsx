@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { trackEvent } from '@/config/telemetry';
 import { previewLocations } from '@/features/home/previewData';
 import { locationsApi } from '@/features/locations/locationsApi';
 import { apiErrorCode, isUnauthorized } from '@/services/api';
@@ -79,6 +80,7 @@ export function CreateRequestScreen({ identity, onPreviewCreate, onCreated, onSe
     pending.current = true;
     try {
       const request = await createRequest({ body, key: submission.key }).unwrap();
+      trackEvent('request_created', { category: body.category });
       setCreatedId(request.id);
     } catch (e) {
       if (isUnauthorized(e)) onSessionExpired();

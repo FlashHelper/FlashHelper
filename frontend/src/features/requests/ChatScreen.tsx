@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { trackEvent } from '@/config/telemetry';
 import { useForegroundPolling } from '@/navigation/useForegroundPolling';
 import { apiErrorCode, isUnauthorized } from '@/services/api';
 import { authColors, authFonts } from '@/ui/authStyles';
@@ -105,6 +106,7 @@ export function ChatScreen({ requestId, distance, actor, preview, previewRequest
     pending.current = true;
     try {
       await send({ id: requestId, text: draft, key: attempt.key }).unwrap();
+      trackEvent('chat_message_sent');
       setDraft('');
       lastSubmission.current = undefined;
     } catch (failure) {
@@ -132,8 +134,13 @@ export function ChatScreen({ requestId, distance, actor, preview, previewRequest
     }
     pending.current = true;
     try {
-      if (action === 'complete') await settle({ id: requestId, action }).unwrap();
-      else await help({ id: requestId, action }).unwrap();
+      if (action === 'complete') {
+        await settle({ id: requestId, action }).unwrap();
+        trackEvent('request_completed', { via: 'chat' });
+      } else {
+        await help({ id: requestId, action }).unwrap();
+        trackEvent('request_marked_done', { via: 'chat' });
+      }
     } catch (failure) {
       if (isUnauthorized(failure)) onSessionExpired();
       else setError('Chưa xác nhận được kết quả. Hãy kiểm tra trạng thái yêu cầu rồi thử lại.');

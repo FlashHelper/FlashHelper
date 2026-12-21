@@ -37,7 +37,7 @@ func (s *notificationStub) MarkRead(_ context.Context, session domain.Session, i
 }
 
 func notificationRouter(stub *notificationStub, auth *authStub) http.Handler {
-	return NewRouter(&config.Config{}, NewAuthHandler(auth, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil), NewNotificationHandler(stub), NewReviewHandler(nil), NewReportHandler(nil), NewAccountHandler(nil))
+	return NewRouter(&config.Config{}, NewAuthHandler(auth, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil), NewNotificationHandler(stub), NewReviewHandler(nil), NewReportHandler(nil), NewAccountHandler(nil), nil, nil)
 }
 
 func TestNotificationHTTPValidationAndAuthentication(t *testing.T) {

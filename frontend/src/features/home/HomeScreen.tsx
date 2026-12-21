@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { trackEvent } from '@/config/telemetry';
 import { profileApi, type AvailabilityUpdate, type Me } from '@/features/auth/authApi';
 import { LocationPicker } from '@/features/locations/LocationPicker';
 import { locationsApi } from '@/features/locations/locationsApi';
@@ -86,7 +87,9 @@ export function HomeScreen({ profile, notificationBell, previewItems, onProfileC
 
     savingAvailability.current = true;
     try {
-      onProfileChange(await updateMe(body).unwrap());
+      const updated = await updateMe(body).unwrap();
+      onProfileChange(updated);
+      trackEvent('availability_toggled', { available: body.available_to_help });
       return true;
     } catch (error) {
       if (isUnauthorized(error)) onSessionExpired();

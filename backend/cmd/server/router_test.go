@@ -16,7 +16,7 @@ import (
 
 func TestRouterServesContractWithoutLegacyUsers(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	router := httpdelivery.NewRouter(&config.Config{}, httpdelivery.NewAuthHandler(nil, time.Now), httpdelivery.NewProfileHandler(nil), httpdelivery.NewRequestHandler(nil), httpdelivery.NewLifecycleHandler(nil), httpdelivery.NewQueryHandler(nil), httpdelivery.NewChatHandler(nil), httpdelivery.NewNotificationHandler(nil), httpdelivery.NewReviewHandler(nil), httpdelivery.NewReportHandler(nil), httpdelivery.NewAccountHandler(nil))
+	router := httpdelivery.NewRouter(&config.Config{}, httpdelivery.NewAuthHandler(nil, time.Now), httpdelivery.NewProfileHandler(nil), httpdelivery.NewRequestHandler(nil), httpdelivery.NewLifecycleHandler(nil), httpdelivery.NewQueryHandler(nil), httpdelivery.NewChatHandler(nil), httpdelivery.NewNotificationHandler(nil), httpdelivery.NewReviewHandler(nil), httpdelivery.NewReportHandler(nil), httpdelivery.NewAccountHandler(nil), nil, nil)
 	document := httptest.NewRecorder()
 	router.ServeHTTP(document, httptest.NewRequest(http.MethodGet, "/api/docs/doc.json", nil))
 	if document.Code != http.StatusOK {
@@ -29,7 +29,7 @@ func TestRouterServesContractWithoutLegacyUsers(t *testing.T) {
 		t.Fatalf("invalid Swagger contract: %v", err)
 	}
 	for _, route := range router.Routes() {
-		if route.Path == "/api/docs" || strings.HasPrefix(route.Path, "/api/docs/") {
+		if route.Path == "/api/docs" || strings.HasPrefix(route.Path, "/api/docs/") || route.Path == "/health" {
 			continue
 		}
 		segments := strings.Split(strings.TrimPrefix(route.Path, "/api/v1"), "/")

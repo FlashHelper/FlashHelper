@@ -47,7 +47,7 @@ func profileRequest(router http.Handler, method, path, body string, authenticate
 
 func TestProfileHTTPPatchPresenceAndProtectedFields(t *testing.T) {
 	stub := &profileStub{user: domain.AuthUser{ID: 1, Status: "active", DisplayIdentity: "nickname"}}
-	router := NewRouter(&config.Config{}, NewAuthHandler(&authStub{session: domain.Session{UserID: 1}}, time.Now), NewProfileHandler(stub), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil), NewNotificationHandler(nil), NewReviewHandler(nil), NewReportHandler(nil), NewAccountHandler(nil))
+	router := NewRouter(&config.Config{}, NewAuthHandler(&authStub{session: domain.Session{UserID: 1}}, time.Now), NewProfileHandler(stub), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil), NewNotificationHandler(nil), NewReviewHandler(nil), NewReportHandler(nil), NewAccountHandler(nil), nil, nil)
 	for _, test := range []struct{ method, path string }{{"GET", "/api/v1/me"}, {"PATCH", "/api/v1/me"}, {"GET", "/api/v1/locations?campus=donghoa"}} {
 		if w := profileRequest(router, test.method, test.path, `{"nickname":"Valid"}`, false); w.Code != 401 {
 			t.Fatalf("anonymous profile/catalog access: %d", w.Code)
@@ -115,7 +115,7 @@ func TestProfileAndPublicDTOPrivacy(t *testing.T) {
 	if public := publicUserView(domain.PublicUser{ID: deleted.ID, DisplayName: u.DisplayName(), Deleted: true}); public.IsVerified || public.DisplayName != "Tài khoản đã xóa" {
 		t.Fatal("deleted public profile retained verification or old identity", public)
 	}
-	router := NewRouter(&config.Config{}, NewAuthHandler(&authStub{session: domain.Session{UserID: 1}}, time.Now), NewProfileHandler(stub), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil), NewNotificationHandler(nil), NewReviewHandler(nil), NewReportHandler(nil), NewAccountHandler(nil))
+	router := NewRouter(&config.Config{}, NewAuthHandler(&authStub{session: domain.Session{UserID: 1}}, time.Now), NewProfileHandler(stub), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil), NewNotificationHandler(nil), NewReviewHandler(nil), NewReportHandler(nil), NewAccountHandler(nil), nil, nil)
 	w := profileRequest(router, "GET", "/api/v1/me", "", true)
 	var me map[string]any
 	if err := json.Unmarshal(w.Body.Bytes(), &me); err != nil {
