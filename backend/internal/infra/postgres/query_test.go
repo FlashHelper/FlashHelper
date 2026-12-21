@@ -38,7 +38,7 @@ func newQueryFixture(t *testing.T) *queryFixture {
 		id     int
 		meters float64
 	}{{11, 100}, {12, 300}, {13, 301}} {
-		if _, err := pool.Exec(context.Background(), `INSERT INTO locations(id,code,campus,name,latitude,longitude)VALUES($1,$2,'donghoa',$2,0,$3)`, item.id, fmt.Sprintf("distance-%d", item.id), item.meters/6371000*180/math.Pi); err != nil {
+		if _, err := pool.Exec(context.Background(), `INSERT INTO locations(id,code,campus,name,latitude,longitude)VALUES($1,$2,'donghoa',$2::text,0,$3)`, item.id, fmt.Sprintf("distance-%d", item.id), item.meters/6371000*180/math.Pi); err != nil {
 			t.Fatal(err)
 		}
 	}

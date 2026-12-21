@@ -13,7 +13,7 @@ import (
 
 // Operands are fixed SQL expressions/placeholders supplied only by adapters.
 func centroidDistanceSQL(lat, lon string) string {
-	return `6371000.0*2*asin(sqrt(least(1.0,greatest(0.0,power(sin(radians(l.latitude-` + lat + `)/2),2)+cos(radians(` + lat + `))*cos(radians(l.latitude))*power(sin(radians(l.longitude-` + lon + `)/2),2)))))`
+	return `round((6371000.0*2*asin(sqrt(least(1.0,greatest(0.0,power(sin(radians(l.latitude-` + lat + `)/2),2)+cos(radians(` + lat + `))*cos(radians(l.latitude))*power(sin(radians(l.longitude-` + lon + `)/2),2))))))::numeric,9)::float8`
 }
 
 type QueryLookup struct{ pool *pgxpool.Pool }
