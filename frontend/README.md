@@ -4,25 +4,27 @@
 
 ## Chạy local
 
-Cần Node.js 22.13 trở lên và npm. Chạy từ `frontend/`.
+Cần Node.js 22.13 trở lên và pnpm. Chạy từ `frontend/`.
 
 ```sh
-npm ci
+pnpm install --frozen-lockfile
 cp .env.example .env.local
-npm start
+pnpm start
 ```
 
-Trên PowerShell, dùng `Copy-Item .env.example .env.local` khi chưa có file cấu hình. Mở app bằng Expo Go tương thích Expo SDK của dự án. Nếu đã cài giả lập Android, dùng `npm run android`. Trên macOS có iOS Simulator, dùng `npm run ios`.
+Trên PowerShell, dùng `Copy-Item .env.example .env.local` khi chưa có file cấu hình. Mở app bằng Expo Go tương thích Expo SDK của dự án. Nếu đã cài giả lập Android, dùng `pnpm run android`. Trên macOS có iOS Simulator, dùng `pnpm run ios`.
 
 ### Xem thử luồng bắt đầu trên Expo Go
 
-Chạy `npm start -- --go --lan` và quét mã QR bằng thiết bị cùng mạng Wi-Fi. Sau ba trang giới thiệu hoặc nút **Skip**, chọn **Đăng nhập với tài khoản HCMUT** rồi **Xem thử** để mở hồ sơ mẫu. Bấm **Hoàn tất** để vào Trang chủ, chọn địa điểm Đông Hòa, lọc yêu cầu gần bạn và nhận giúp một yêu cầu mẫu. Trong tab **Yêu cầu**, chọn **Đang giúp** hoặc **Chờ xác nhận** để mở lại lượt hỗ trợ. Chọn **Đã nhờ** để thử luồng tạo, hủy hoặc xác nhận hoàn thành yêu cầu. Phiên xem thử dùng dữ liệu trong bộ nhớ và không gọi API.
+Chạy `pnpm start --go --lan` và quét mã QR bằng thiết bị cùng mạng Wi-Fi. Sau ba trang giới thiệu hoặc nút **Skip**, chọn **Đăng nhập với tài khoản HCMUT** rồi **Xem thử** để mở hồ sơ mẫu. Bấm **Hoàn tất** để vào Trang chủ, chọn địa điểm Đông Hòa, lọc yêu cầu gần bạn và nhận giúp một yêu cầu mẫu. Trong tab **Yêu cầu**, chọn **Đang giúp** hoặc **Chờ xác nhận** để mở lại lượt hỗ trợ. Chọn **Đã nhờ** để thử luồng tạo, hủy hoặc xác nhận hoàn thành yêu cầu. Phiên xem thử dùng dữ liệu trong bộ nhớ và không gọi API.
 
 Chạm nút chuông để xem thông báo mẫu, đánh dấu đã đọc và mở yêu cầu liên quan. Từ một lượt hỗ trợ mẫu đang diễn ra, mở **Trò chuyện** để thử gửi tin nhắn.
 
 Mở tab **Điểm thưởng** để xem ví và dùng **Xem tất cả** để tải thêm giao dịch. Bấm vào một ô thống kê, hoặc chọn **Lịch sử** trong tab **Yêu cầu**, để xem các yêu cầu theo tháng ở hai vai trò **Đã nhờ** và **Đã giúp**.
 
-Khi điện thoại không truy cập được địa chỉ LAN, dùng `npm start -- --go --tunnel ngrok` để tạo mã QR qua Internet. Expo CLI dùng `@expo/ngrok` cho chế độ này.
+Mở tab **Hồ sơ** để bật hoặc tắt thông báo, sửa hồ sơ, xem danh bạ, lịch sử, **Liên hệ chúng tôi** và **Hỏi đáp**. Trong phiên xem thử, **Đăng xuất** và **Xóa tài khoản** chỉ kết thúc phiên mẫu.
+
+Khi điện thoại không truy cập được địa chỉ LAN, dùng `pnpm start --go --tunnel ngrok` để tạo mã QR qua Internet. Expo CLI dùng `@expo/ngrok` cho chế độ này.
 
 | Thiết bị | `EXPO_PUBLIC_API_URL` mẫu |
 | --- | --- |
@@ -59,10 +61,10 @@ Cài APK từ trang build EAS trên điện thoại. Đặt `EXPO_PUBLIC_GOOGLE_
 
 ```powershell
 $env:EXPO_PUBLIC_API_URL = 'https://flashhelper-api.onrender.com/api/v1'
-npm.cmd start -- --dev-client --lan --port 8082
+pnpm.cmd start --dev-client --lan --port 8082
 ```
 
-Kết nối điện thoại và máy chạy Metro vào cùng Wi-Fi. Mở bản cài FlashHelper rồi quét mã QR của Metro trong màn hình development client. Đến màn hình đăng nhập và chọn tài khoản Google HCMUT. Với Expo Go, tiếp tục dùng `npm start -- --go --lan` để xem thử giao diện.
+Kết nối điện thoại và máy chạy Metro vào cùng Wi-Fi. Mở bản cài FlashHelper rồi quét mã QR của Metro trong màn hình development client. Đến màn hình đăng nhập và chọn tài khoản Google HCMUT. Với Expo Go, tiếp tục dùng `pnpm start --go --lan` để xem thử giao diện.
 
 ## Cấu trúc
 
@@ -80,9 +82,9 @@ Store và API base áp dụng cách tổ chức từ [Expo Redux Template](https
 ## Kiểm tra
 
 ```sh
-npm run typecheck
-npm test
-npm run doctor
+pnpm run typecheck
+pnpm test
+pnpm run doctor
 ```
 
-Dùng `npm run typecheck` để TypeScript đọc `tsconfig.json` của frontend và kế thừa cấu hình JSX của Expo. Nếu truyền `index.ts` trực tiếp cho `tsc`, cấu hình dự án sẽ bị bỏ qua và import `App.tsx` có thể báo `--jsx is not set`.
+Dùng `pnpm run typecheck` để TypeScript đọc `tsconfig.json` của frontend và kế thừa cấu hình JSX của Expo. Nếu truyền `index.ts` trực tiếp cho `tsc`, cấu hình dự án sẽ bị bỏ qua và import `App.tsx` có thể báo `--jsx is not set`.
