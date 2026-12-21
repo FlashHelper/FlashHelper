@@ -34,7 +34,7 @@ func (s *reportStub) Create(_ context.Context, session domain.Session, id int64,
 	return domain.Report{ID: 7, RequestID: id, ReporterID: session.UserID, AssignmentID: &a, Input: input, InputHash: "private hash", Status: "open", BlocksSettlement: true, CreatedAt: time.Date(2026, 12, 15, 5, 0, 0, 0, time.UTC)}, s.err
 }
 func reportRouter(s *reportStub) http.Handler {
-	return NewRouter(&config.Config{}, NewAuthHandler(&authStub{session: domain.Session{UserID: 1, TokenVersion: 2}}, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil), NewNotificationHandler(nil), NewReviewHandler(nil), NewReportHandler(s), NewAccountHandler(nil))
+	return NewRouter(&config.Config{}, NewAuthHandler(&authStub{session: domain.Session{UserID: 1, TokenVersion: 2}}, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil), NewNotificationHandler(nil), NewReviewHandler(nil), NewReportHandler(s), NewAccountHandler(nil), nil, nil)
 }
 func TestReportHTTPStrictInputDTOAndErrors(t *testing.T) {
 	s := &reportStub{}

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { trackEvent } from '@/config/telemetry';
 import { useForegroundPolling } from '@/navigation/useForegroundPolling';
 import { apiErrorCode, isUnauthorized } from '@/services/api';
 import { authColors, authFonts } from '@/ui/authStyles';
@@ -59,6 +60,7 @@ export function RequestDetailScreen({ requestId, distance, referenceLabel, signe
     pending.current = true;
     try {
       await settle({ id: requestId, action }).unwrap();
+      trackEvent(action === 'complete' ? 'request_completed' : 'request_cancelled', { via: 'detail' });
     } catch (error) {
       if (isUnauthorized(error)) onSessionExpired();
       else if (typeof error === 'object' && error !== null && 'status' in error && error.status === 409) {
@@ -84,7 +86,11 @@ export function RequestDetailScreen({ requestId, distance, referenceLabel, signe
     pending.current = true;
     try {
       if (previewItems) onPreviewHelp(requestId, action);
-      else await actAsHelper({ id: requestId, action }).unwrap();
+      else {
+        await actAsHelper({ id: requestId, action }).unwrap();
+        if (action === 'accept') trackEvent('request_accepted');
+        else if (action === 'mark-done') trackEvent('request_marked_done', { via: 'detail' });
+      }
       if (action === 'withdraw') setWithdrew(true);
     } catch (error) {
       const code = apiErrorCode(error);

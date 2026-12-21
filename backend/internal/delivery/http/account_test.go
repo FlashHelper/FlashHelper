@@ -25,7 +25,7 @@ func (s *accountStub) Delete(_ context.Context, session domain.Session, token st
 }
 func TestAccountDeletionHTTPValidationAndStatus(t *testing.T) {
 	s := &accountStub{}
-	router := NewRouter(&config.Config{}, NewAuthHandler(&authStub{session: domain.Session{UserID: 1, TokenVersion: 2}}, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil), NewNotificationHandler(nil), NewReviewHandler(nil), NewReportHandler(nil), NewAccountHandler(s))
+	router := NewRouter(&config.Config{}, NewAuthHandler(&authStub{session: domain.Session{UserID: 1, TokenVersion: 2}}, time.Now), NewProfileHandler(nil), NewRequestHandler(nil), NewLifecycleHandler(nil), NewQueryHandler(nil), NewChatHandler(nil), NewNotificationHandler(nil), NewReviewHandler(nil), NewReportHandler(nil), NewAccountHandler(s), nil, nil)
 	if w := profileRequest(router, "DELETE", "/api/v1/me", `{"id_token":"fresh"}`, false); w.Code != 401 {
 		t.Fatal("anonymous deletion")
 	}

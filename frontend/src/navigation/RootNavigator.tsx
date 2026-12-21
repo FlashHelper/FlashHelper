@@ -4,6 +4,7 @@ import { createNativeStackNavigator, type NativeStackNavigationOptions } from '@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 
+import { trackEvent } from '@/config/telemetry';
 import { clearAccessToken, restoreAccessToken } from '@/features/auth/accessToken';
 import { AnonymousProfileScreen } from '@/features/auth/AnonymousProfileScreen';
 import { deleteFlashHelperAccount, profileApi, signInToFlashHelper, type Me } from '@/features/auth/authApi';
@@ -186,6 +187,7 @@ export function RootNavigator() {
         const user = await signInToFlashHelper(idToken);
         dispatch(api.util.resetApiState());
         setProfile(user);
+        trackEvent('login_success');
       }
     } catch (error) {
       setLoginError(error instanceof Error && !('code' in error)
@@ -224,7 +226,11 @@ export function RootNavigator() {
     }
 
     try {
-      syncProfile(await updateMe(update).unwrap());
+      const updated = await updateMe(update).unwrap();
+      if (profile && !profile.profile_completed && updated.profile_completed) {
+        trackEvent('profile_completed', { display_identity: update.display_identity });
+      }
+      syncProfile(updated);
       return true;
     } catch (error) {
       if (isUnauthorized(error)) {

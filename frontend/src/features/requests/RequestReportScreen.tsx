@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { trackEvent } from '@/config/telemetry';
 import { useForegroundPolling } from '@/navigation/useForegroundPolling';
 import { apiErrorCode, isUnauthorized } from '@/services/api';
 import { authColors, authFonts } from '@/ui/authStyles';
@@ -143,6 +144,11 @@ export function RequestReportScreen({ requestId, signedInId, previewRequest, pre
     pending.current = true;
     try {
       await reportRequest({ id: requestId, body, key: attempt.key }).unwrap();
+      trackEvent('report_submitted', {
+        reason_code: body.reason_code,
+        has_evidence: hasEvidence,
+        evidence_count: body.message_ids?.length ?? 0,
+      });
       setText('');
       setSelectedMessageIds([]);
       submission.current = undefined;

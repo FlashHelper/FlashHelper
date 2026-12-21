@@ -2,6 +2,7 @@ package http
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -17,12 +18,15 @@ import (
 	ginSwagger "github.com/swaggo/gin-swagger"
 )
 
-func NewRouter(cfg *config.Config, auth *AuthHandler, profiles *ProfileHandler, requests *RequestHandler, lifecycle *LifecycleHandler, queries *QueryHandler, chat *ChatHandler, notifications *NotificationHandler, reviews *ReviewHandler, reports *ReportHandler, accounts *AccountHandler) *gin.Engine {
+func NewRouter(cfg *config.Config, auth *AuthHandler, profiles *ProfileHandler, requests *RequestHandler, lifecycle *LifecycleHandler, queries *QueryHandler, chat *ChatHandler, notifications *NotificationHandler, reviews *ReviewHandler, reports *ReportHandler, accounts *AccountHandler, health HealthChecker, reporter ErrorReporter) *gin.Engine {
+	if reporter == nil {
+		reporter = noopReporter{}
+	}
 	r := gin.New()
 	if err := r.SetTrustedProxies(cfg.TrustedProxies); err != nil {
 		panic("invalid TRUSTED_PROXIES configuration")
 	}
-	r.Use(gin.LoggerWithConfig(gin.LoggerConfig{SkipQueryString: true}), recoverErrors)
+	r.Use(gin.LoggerWithConfig(gin.LoggerConfig{SkipQueryString: true}), recoverErrors(reporter))
 	if len(cfg.CORSOrigins) > 0 {
 		r.Use(corsMiddleware(cfg.CORSOrigins))
 	}
@@ -33,6 +37,7 @@ func NewRouter(cfg *config.Config, auth *AuthHandler, profiles *ProfileHandler, 
 	r.NoMethod(func(c *gin.Context) {
 		c.AbortWithStatusJSON(http.StatusMethodNotAllowed, ErrorResponse{Code: "METHOD_NOT_ALLOWED", Message: "Method not allowed."})
 	})
+	r.GET("/health", healthHandler(health))
 	r.GET("/api/docs", func(c *gin.Context) { c.Redirect(http.StatusMovedPermanently, "/api/docs/index.html") })
 	r.GET("/api/docs/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 	api := r.Group("/api/v1")
@@ -83,13 +88,26 @@ func corsMiddleware(origins []string) gin.HandlerFunc {
 	}
 }
 
-func recoverErrors(c *gin.Context) {
-	defer func() {
-		if recover() != nil {
-			// Panic values and request dumps may contain private data.
-			log.Error().Msg("HTTP handler panicked")
-			WriteError(c, errors.New("HTTP handler panicked"))
+func recoverErrors(reporter ErrorReporter) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		defer func() {
+			if recover() != nil {
+				// Panic values and request dumps may contain private data.
+				log.Error().Msg("HTTP handler panicked")
+				cause := errors.New("HTTP handler panicked")
+				// Reported inside the deferred call so the stack trace still shows the panicking handler.
+				reporter.Report(c.Request.Method, c.FullPath(), http.StatusInternalServerError, cause)
+				WriteError(c, cause)
+			}
+		}()
+		c.Next()
+		if status := c.Writer.Status(); status >= http.StatusInternalServerError {
+			// Report the error type only: error texts can contain SQL details or personal data.
+			cause := fmt.Errorf("HTTP %d response", status)
+			if last := c.Errors.Last(); last != nil {
+				cause = fmt.Errorf("HTTP %d response caused by %T", status, last.Err)
+			}
+			reporter.Report(c.Request.Method, c.FullPath(), status, cause)
 		}
-	}()
-	c.Next()
+	}
 }

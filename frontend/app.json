@@ -17,7 +17,7 @@
     "android": {
       "package": "com.flashhelper.app",
       "adaptiveIcon": {
-        "backgroundColor": "#153A35",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png"
       }
     },
@@ -26,13 +26,14 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#153A35",
+          "backgroundColor": "#FFFFFF",
           "image": "./assets/splash-icon.png",
-          "imageWidth": 160
+          "imageWidth": 200
         }
       ],
       "expo-font",
-      "expo-image"
+      "expo-image",
+      "@sentry/react-native/expo"
     ],
     "extra": {
       "eas": {

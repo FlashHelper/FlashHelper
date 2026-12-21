@@ -60,11 +60,12 @@ func TestLoadConfigWithoutDotenv(t *testing.T) {
 		"JWT_SECRET_KEY": strings.Repeat("x", 32), "CORS_ORIGINS": "http://localhost:5173, https://example.com",
 		"GOOGLE_CLIENT_IDS": "test.apps.googleusercontent.com", "GOOGLE_SUBJECT_HMAC_KEY": strings.Repeat("h", 32),
 		"JWT_ISSUER": "flashhelper-test", "JWT_AUDIENCE": "flashhelper-mobile", "TRUSTED_PROXIES": "",
+		"SENTRY_DSN": "  https://key@o0.ingest.sentry.io/1  ",
 	} {
 		t.Setenv(key, value)
 	}
 	cfg, err := LoadConfig()
-	if err != nil || len(cfg.CORSOrigins) != 2 || cfg.CORSOrigins[1] != "https://example.com" {
+	if err != nil || len(cfg.CORSOrigins) != 2 || cfg.CORSOrigins[1] != "https://example.com" || cfg.SentryDSN != "https://key@o0.ingest.sentry.io/1" {
 		t.Fatalf("environment configuration: cfg=%v err=%v", cfg != nil, err)
 	}
 	t.Setenv("DB_PASSWORD", "")

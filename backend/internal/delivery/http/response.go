@@ -37,5 +37,9 @@ func WriteError(c *gin.Context, err error) {
 			response = ErrorResponse{Code: business.Code, Message: business.Message}
 		}
 	}
+	if status == http.StatusInternalServerError {
+		// Kept for the error reporter only; never serialized into the response.
+		_ = c.Error(err)
+	}
 	c.AbortWithStatusJSON(status, response)
 }
