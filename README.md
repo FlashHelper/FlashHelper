@@ -4,6 +4,7 @@
 
 ## Công nghệ
 
+- Expo, React Native, TypeScript, React Navigation và Redux Toolkit cho frontend.
 - Go 1.26.11, Gin, Wire, pgx và zerolog.
 - PostgreSQL 16.
 - REST API; contract được định nghĩa trong [openapi.yaml](openapi.yaml).
@@ -11,6 +12,7 @@
 ## Cấu trúc repository
 
 ```text
+frontend/              Ứng dụng Expo cho Android và iOS
 backend/
   cmd/server/          Khởi tạo và chạy HTTP server
   cmd/migrate/         CLI migration
@@ -29,6 +31,8 @@ backend/
   docs/                Tài liệu Swagger được sinh tự động
 openapi.yaml           Contract API
 ```
+
+Xem [hướng dẫn chạy frontend](frontend/README.md) để cài dependency và cấu hình URL API.
 
 ## Chạy backend
 
@@ -147,4 +151,4 @@ Người còn request hoạt động mà không thể tự kết thúc liên h�
 - [Catalog địa điểm](backend/data/locations.json).
 - [Academic rules](backend/data/academic_rules.json).
 - [Wiki dự án](https://github.com/FlashHelper/FlashHelper/wiki).
-- [Figma UI/UX](https://www.figma.com/design/H3S78h7mEmuHskH11qdcGS/FlashHelper-UI-UX).
+- [Figma UI/UX](https://www.figma.com/design/nRJqtp18OmmvtpIUwVM2E2/FlashHelper-UI-UX?node-id=17-2&t=AYFDbKb7pbSy7PMZ-1).

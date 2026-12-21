@@ -1,0 +1,30 @@
+{
+  "cli": {
+    "version": ">= 28.5.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "environment": "development",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://flashhelper-api.onrender.com/api/v1"
+      },
+      "android": {
+        "buildType": "apk",
+        "credentialsSource": "remote",
+        "keystoreName": "Build Credentials r6yzyYPfKE"
+      }
+    },
+    "preview": {
+      "distribution": "internal"
+    },
+    "production": {
+      "autoIncrement": true
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}
