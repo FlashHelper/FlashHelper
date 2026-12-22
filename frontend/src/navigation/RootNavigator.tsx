@@ -80,12 +80,13 @@ const previewProfile: Me = {
   location_updated_at: null,
 };
 
-const requestHeader = { headerShown: true, headerTintColor: authColors.darkBlue, headerTitleStyle: { fontFamily: authFonts.bold } };
 const darkHeader: NativeStackNavigationOptions = {
-  ...requestHeader,
+  headerShown: true,
   headerStyle: { backgroundColor: authColors.darkBlue },
+  headerBackground: () => <View style={styles.headerBackground} />,
   headerTintColor: authColors.white,
   headerTitleAlign: 'center',
+  headerTitleStyle: { fontFamily: authFonts.bold },
   statusBarStyle: 'light',
 };
 
@@ -310,8 +311,8 @@ export function RootNavigator() {
     setPreviewNotifications((items) => items.map((item) => selected.has(item.id) && item.read_at === null ? { ...item, read_at: now } : item));
   }
 
-  function notificationBell(onOpen: () => void, tintColor?: string) {
-    return <NotificationBell onOpen={onOpen} onSessionExpired={endExpiredSession} tintColor={tintColor}
+  function notificationBell(onOpen: () => void) {
+    return <NotificationBell onOpen={onOpen} onSessionExpired={endExpiredSession}
       previewUnread={previewUnread} />;
   }
 
@@ -388,14 +389,14 @@ export function RootNavigator() {
                 headerRight: () => notificationBell(() => navigation.navigate('Notifications')) })}>
                 {({ navigation }) => <FaqScreen onHome={() => navigation.popTo('Main', { screen: 'Home' })} />}
               </Stack.Screen>
-              <Stack.Screen name="DeleteAccount" options={{ ...requestHeader, title: 'Xóa tài khoản' }}>
+              <Stack.Screen name="DeleteAccount" options={{ ...darkHeader, title: 'Xóa tài khoản' }}>
                 {({ navigation }) => <DeleteAccountScreen preview={isExpoGo} busy={accountAction === 'delete'} failure={deleteError}
                   onDelete={() => void deleteAccount()}
                   onRequests={() => navigation.navigate('RequestHistory', { scope: 'requested' })}
                   onSupport={() => navigation.navigate('ContactUs')} />}
               </Stack.Screen>
-              <Stack.Screen name="RequestDetail" options={({ navigation }) => ({ ...requestHeader, title: 'Chi tiết yêu cầu',
-                headerRight: () => notificationBell(() => navigation.navigate('Notifications'), authColors.darkBlue) })}>
+              <Stack.Screen name="RequestDetail" options={({ navigation }) => ({ ...darkHeader, title: 'Chi tiết yêu cầu',
+                headerRight: () => notificationBell(() => navigation.navigate('Notifications')) })}>
                 {({ navigation, route }) => <RequestDetailScreen {...route.params} signedInId={profile.id}
                   previewItems={previewItems} onPreviewSettle={settleInPreview} onPreviewHelp={actInHelpPreview} onSessionExpired={endExpiredSession}
                   onBack={navigation.goBack}
@@ -405,12 +406,12 @@ export function RootNavigator() {
                     else navigation.navigate('RequestReport', { requestId });
                   }} />}
               </Stack.Screen>
-              <Stack.Screen name="CreateRequest" options={({ navigation }) => ({ ...requestHeader, title: 'Tạo yêu cầu',
-                headerRight: () => notificationBell(() => navigation.navigate('Notifications'), authColors.darkBlue) })}>
+              <Stack.Screen name="CreateRequest" options={({ navigation }) => ({ ...darkHeader, title: 'Tạo yêu cầu',
+                headerRight: () => notificationBell(() => navigation.navigate('Notifications')) })}>
                 {({ navigation }) => <CreateRequestScreen identity={profile.display_name} onPreviewCreate={isExpoGo ? createInPreview : undefined} onSessionExpired={endExpiredSession}
                   onCreated={(requestId) => navigation.replace('RequestDetail', { requestId })} />}
               </Stack.Screen>
-              <Stack.Screen name="RequestReport" options={{ ...requestHeader, title: 'Báo cáo yêu cầu' }}>
+              <Stack.Screen name="RequestReport" options={{ ...darkHeader, title: 'Báo cáo yêu cầu' }}>
                 {({ route }) => <RequestReportScreen {...route.params} signedInId={profile.id} preview={isExpoGo}
                   previewRequest={previewItems?.find(({ id }) => id === route.params.requestId)}
                   onSessionExpired={endExpiredSession} />}
@@ -455,4 +456,5 @@ export function RootNavigator() {
 
 const styles = StyleSheet.create({
   loading: { alignItems: 'center', backgroundColor: authColors.white, flex: 1, justifyContent: 'center' },
+  headerBackground: { backgroundColor: authColors.darkBlue, boxShadow: '0px 3px 7px rgba(0, 0, 0, 0.16)', flex: 1 },
 });

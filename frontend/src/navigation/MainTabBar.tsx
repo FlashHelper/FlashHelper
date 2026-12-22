@@ -79,7 +79,12 @@ export function MainTabBar({ state, navigation, onCreateRequest }: BottomTabBarP
 }
 
 const styles = StyleSheet.create({
-  bar: { backgroundColor: authColors.darkBlue, overflow: 'visible', zIndex: 1 },
+  bar: {
+    backgroundColor: authColors.darkBlue,
+    boxShadow: '0px -3px 7px rgba(0, 0, 0, 0.16)',
+    overflow: 'visible',
+    zIndex: 1,
+  },
   shape: { height: 245, position: 'absolute', top: -101, width: 517 },
   shapeImage: { height: 245, width: 517 },
   tabs: { alignSelf: 'center', flexDirection: 'row', height: 60 },

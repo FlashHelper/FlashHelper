@@ -8,9 +8,9 @@ import { useAppSelector } from '@/store/hooks';
 import { authColors, authFonts } from '@/ui/authStyles';
 import { notificationsApi } from './notificationsApi';
 
-type Props = { onOpen: () => void; onSessionExpired: () => void; previewUnread?: number; tintColor?: string };
+type Props = { onOpen: () => void; onSessionExpired: () => void; previewUnread?: number };
 
-export function NotificationBell({ onOpen, onSessionExpired, previewUnread, tintColor }: Props) {
+export function NotificationBell({ onOpen, onSessionExpired, previewUnread }: Props) {
   const { focused, foreground, pollingInterval } = useForegroundPolling();
   const query = notificationsApi.useGetUnreadCountQuery(undefined, {
     skip: previewUnread !== undefined || !focused || !foreground,
@@ -26,7 +26,7 @@ export function NotificationBell({ onOpen, onSessionExpired, previewUnread, tint
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={unread > 0 ? `Thông báo, ${unread} chưa đọc` : 'Thông báo'}
       hitSlop={10} onPress={onOpen} style={styles.button}>
-      <Image source={require('../../../assets/home/notifications.svg')} tintColor={tintColor} style={styles.bell} />
+      <Image source={require('../../../assets/home/notifications.svg')} style={styles.bell} />
       {unread > 0 && <Text style={styles.count}>{unread > 99 ? '99+' : unread}</Text>}
     </Pressable>
   );
