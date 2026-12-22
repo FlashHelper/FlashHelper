@@ -330,19 +330,17 @@ export function RootNavigator() {
             <>
               <Stack.Screen name="Main">
                 {({ navigation }) => (
-                  <Tabs.Navigator screenOptions={{ headerShown: false }} tabBar={(props) => <MainTabBar {...props} />}>
+                  <Tabs.Navigator screenOptions={{ headerShown: false }} tabBar={(props) => <MainTabBar {...props} onCreateRequest={() => navigation.navigate('CreateRequest')} />}>
                     <Tabs.Screen name="Home">
                       {() => <HomeScreen profile={profile} notificationBell={notificationBell(() => navigation.navigate('Notifications'))}
                         previewItems={isExpoGo ? previewNearby : undefined} onProfileChange={syncProfile} onSessionExpired={endExpiredSession}
-                        onOpenRequest={(requestId, distance, referenceLabel) => navigation.navigate('RequestDetail', { requestId, distance, referenceLabel })}
-                        onCreateRequest={() => navigation.navigate('CreateRequest')} />}
+                        onOpenRequest={(requestId, distance, referenceLabel) => navigation.navigate('RequestDetail', { requestId, distance, referenceLabel })} />}
                     </Tabs.Screen>
                     <Tabs.Screen name="MyRequests">
                       {() => <MyRequestsScreen notificationBell={notificationBell(() => navigation.navigate('Notifications'))} previewItems={isExpoGo ? previewRequested : undefined}
                         previewHelping={previewHelped} onSessionExpired={endExpiredSession}
                         onOpen={(requestId) => navigation.navigate('RequestDetail', { requestId })}
-                        onOpenHistory={(scope) => navigation.navigate('RequestHistory', { scope })}
-                        onCreate={() => navigation.navigate('CreateRequest')} />}
+                        onOpenHistory={(scope) => navigation.navigate('RequestHistory', { scope })} />}
                     </Tabs.Screen>
                     <Tabs.Screen name="Points">
                       {() => <PointsWalletScreen notificationBell={notificationBell(() => navigation.navigate('Notifications'))}

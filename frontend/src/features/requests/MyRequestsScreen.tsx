@@ -23,12 +23,11 @@ type Props = {
   previewItems?: HelpRequest[];
   previewHelping?: HelpRequest[];
   onOpen: (id: number) => void;
-  onCreate: () => void;
   onOpenHistory: (scope: RequestHistoryScope) => void;
   onSessionExpired: () => void;
 };
 
-export function MyRequestsScreen({ notificationBell, previewItems, previewHelping, onOpen, onCreate, onOpenHistory, onSessionExpired }: Props) {
+export function MyRequestsScreen({ notificationBell, previewItems, previewHelping, onOpen, onOpenHistory, onSessionExpired }: Props) {
   const focused = useIsFocused();
   const [filter, setFilter] = useState<MyRequestsFilter>('requested');
   const query = requestsApi.useGetMyRequestsInfiniteQuery(filter, {
@@ -90,7 +89,6 @@ export function MyRequestsScreen({ notificationBell, previewItems, previewHelpin
             disabled={query.isFetching && !query.isFetchingNextPage} busy={query.isFetchingNextPage} compact />
         ) : undefined}
       />
-      <View style={styles.create}><PrimaryButton label="Tạo yêu cầu mới" onPress={onCreate} dark compact /></View>
     </SafeAreaView>
   );
 }
@@ -111,5 +109,4 @@ const styles = StyleSheet.create({
   body: { color: authColors.muted, fontFamily: authFonts.regular, fontSize: 14, lineHeight: 20 },
   link: { color: authColors.darkBlue, fontFamily: authFonts.medium, fontSize: 14 },
   state: { gap: 12 },
-  create: { backgroundColor: authColors.white, paddingHorizontal: 24, paddingVertical: 8 },
 });

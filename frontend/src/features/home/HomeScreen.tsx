@@ -28,10 +28,9 @@ type Props = {
   onProfileChange: (profile: Me) => void;
   onSessionExpired: () => void;
   onOpenRequest: (id: number, distance?: number, referenceLabel?: string) => void;
-  onCreateRequest: () => void;
 };
 
-export function HomeScreen({ profile, notificationBell, previewItems, onProfileChange, onSessionExpired, onOpenRequest, onCreateRequest }: Props) {
+export function HomeScreen({ profile, notificationBell, previewItems, onProfileChange, onSessionExpired, onOpenRequest }: Props) {
   const focused = useIsFocused();
   const preview = previewItems !== undefined;
   const [locationId, setLocationId] = useState(profile.available_location_id ?? (preview ? previewLocations[0].id : null));
@@ -194,16 +193,13 @@ export function HomeScreen({ profile, notificationBell, previewItems, onProfileC
             <Text style={styles.hint}>{location ? 'Chưa có yêu cầu phù hợp trong bán kính 300 m.' : 'Chọn một địa điểm ở Đông Hòa để tìm yêu cầu gần bạn.'}</Text>
           )
         }
-        ListFooterComponent={(
+        ListFooterComponent={nearby.hasNextPage && !reloadNearby ? (
           <View style={styles.state}>
-            <PrimaryButton label="Tạo yêu cầu mới" onPress={onCreateRequest} dark />
-            {nearby.hasNextPage && !reloadNearby && (
-              <PrimaryButton label={nearby.isFetchNextPageError ? 'Thử tải thêm' : 'Tải thêm'}
-                onPress={() => void nearby.fetchNextPage()} disabled={nearby.isFetching && !nearby.isFetchingNextPage}
-                busy={nearby.isFetchingNextPage} compact />
-            )}
+            <PrimaryButton label={nearby.isFetchNextPageError ? 'Thử tải thêm' : 'Tải thêm'}
+              onPress={() => void nearby.fetchNextPage()} disabled={nearby.isFetching && !nearby.isFetchingNextPage}
+              busy={nearby.isFetchingNextPage} compact />
           </View>
-        )}
+        ) : undefined}
       />
       <LocationPicker visible={picker !== null} items={catalog} selectedId={location?.id ?? null}
         loading={locations.isLoading} failed={locations.isError} onClose={() => setPicker(null)}
