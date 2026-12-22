@@ -185,7 +185,7 @@ export function HomeScreen({ profile, previewItems, onProfileChange, onSessionEx
               <PrimaryButton label="Thử lại" onPress={refresh} dark compact />
             </View>
           ) : (
-            <Text style={styles.hint}>{location ? 'Chưa có yêu cầu phù hợp trong bán kính 300 m.' : 'Chọn một địa điểm ở Đông Hòa để tìm yêu cầu gần bạn.'}</Text>
+            <Text style={styles.hint}>{location ? 'Chưa có yêu cầu phù hợp trong bán kính 300 m.' : 'Chọn một địa điểm để tìm yêu cầu gần bạn.'}</Text>
           )
         }
         ListFooterComponent={nearby.hasNextPage && !reloadNearby ? (

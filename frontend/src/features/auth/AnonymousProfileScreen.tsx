@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,7 +15,7 @@ type AnonymousProfileScreenProps = {
 };
 
 const identityOptions = [
-  { value: 'nickname', label: 'Nickname + huy hiệu xác thực', hint: 'Khuyên dùng · không hiện tên thật' },
+  { value: 'nickname', label: 'Nickname', hint: 'Khuyên dùng · không hiện tên thật' },
   { value: 'real_name', label: 'Tên thật', hint: 'Hiện tên thật bạn nhập bên dưới' },
 ] as const;
 
@@ -45,12 +44,8 @@ export function AnonymousProfileScreen({ account, error, loading, editing = fals
             <Text style={styles.description}>Bạn có thể giúp và nhờ giúp mà không cần lộ tên thật.</Text>
           </View>}
 
-          <View style={styles.verifiedCard}>
-            <View style={styles.flex}>
-              <Text style={styles.sectionTitle}>{account.email}</Text>
-              {account.is_verified && <Text style={styles.verifiedHint}>Tài khoản HCMUT đã được xác thực</Text>}
-            </View>
-            {account.is_verified && <Image source={require('../../../assets/onboarding/verified.svg')} style={styles.verifiedIcon} />}
+          <View style={styles.emailCard}>
+            <Text style={styles.sectionTitle}>{account.email}</Text>
           </View>
 
           <View style={styles.nicknameRow}>
@@ -70,12 +65,6 @@ export function AnonymousProfileScreen({ account, error, loading, editing = fals
                 value={draft.nickname}
               />
             </View>
-          </View>
-
-          <View style={styles.preview}>
-            <Text style={styles.hint}>Người khác sẽ thấy:</Text>
-            <Text style={styles.previewName}>{displayName.trim() || '—'}</Text>
-            {account.is_verified && <Text style={styles.badge}>✓ Email HCMUT</Text>}
           </View>
 
           <View style={styles.campus}>
@@ -154,9 +143,7 @@ const styles = StyleSheet.create({
   title: { color: authColors.darkBlue, fontFamily: authFonts.bold, fontSize: 22, letterSpacing: -0.4, lineHeight: 32 },
   description: { color: authColors.muted, fontFamily: authFonts.regular, fontSize: 14, letterSpacing: -0.3, lineHeight: 24 },
   flex: { flex: 1 },
-  verifiedCard: { alignItems: 'center', backgroundColor: '#E5F4E4', borderRadius: 16, flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
-  verifiedHint: { color: '#3D5A45', fontFamily: authFonts.regular, fontSize: 12, lineHeight: 17 },
-  verifiedIcon: { height: 24, width: 24 },
+  emailCard: { backgroundColor: '#E5F4E4', borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14 },
   nicknameRow: { alignItems: 'center', flexDirection: 'row', gap: 14 },
   avatar: { alignItems: 'center', backgroundColor: '#E7EAFB', borderRadius: 32, height: 64, justifyContent: 'center', width: 64 },
   avatarText: { color: authColors.darkBlue, fontFamily: authFonts.bold, fontSize: 18, letterSpacing: -0.4, lineHeight: 28 },
@@ -165,7 +152,6 @@ const styles = StyleSheet.create({
   input: { borderColor: '#C9CBFF', borderRadius: 14, borderWidth: 1, color: authColors.darkBlue, fontFamily: authFonts.regular, fontSize: 14, minHeight: 50, paddingHorizontal: 14, paddingVertical: 10 },
   preview: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: 8, minHeight: 30 },
   previewName: { color: authColors.darkBlue, flexShrink: 1, fontFamily: authFonts.bold, fontSize: 12, letterSpacing: -0.3 },
-  badge: { backgroundColor: '#E6F2FC', borderRadius: 10, color: '#0768A8', fontFamily: authFonts.medium, fontSize: 12, overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 6 },
   sectionTitle: { color: authColors.darkBlue, fontFamily: authFonts.bold, fontSize: 14, letterSpacing: -0.3, lineHeight: 24 },
   campus: { gap: 10 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

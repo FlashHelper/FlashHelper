@@ -42,14 +42,14 @@ export function HelperRequestContent({ request, signedInId, referenceLabel, dist
           {referenceLabel && (
             <View style={styles.locationRow}>
               <Image source={require('../../../assets/helper/reference.svg')} style={styles.referenceIcon} />
-              <Text style={styles.text}>Điểm tham chiếu · {referenceLabel}</Text>
+              <Text style={styles.text}>Vị trí chọn · {referenceLabel}</Text>
             </View>
           )}
           <View style={styles.locationRow}>
             <Image source={require('../../../assets/helper/destination.svg')} style={styles.destinationIcon} />
-            <Text style={styles.text}>Điểm hỗ trợ · {request.location.approximate_label}, Đông Hòa</Text>
+            <Text style={styles.text}>Vị trí hỗ trợ · {request.location.approximate_label}</Text>
           </View>
-          {distance !== undefined && <Text style={styles.distance}>Cách điểm tham chiếu khoảng {Math.round(distance)} m</Text>}
+          {distance !== undefined && <Text style={styles.distance}>Cách ~{Math.round(distance)} m</Text>}
         </View>
       )}
       <View style={styles.card}>
@@ -68,8 +68,8 @@ export function HelperRequestContent({ request, signedInId, referenceLabel, dist
           <>
             <InfoRow label="Thời gian dự kiến" value={`~${request.estimated_minutes} phút`} />
             {category && <InfoRow label="Loại việc" value={category} />}
-            <InfoRow label="Người nhờ" value={`${request.requester.display_name}${request.requester.is_verified ? ' · HCMUT ✓' : ''}`} />
-            {request.status === 'open' && <InfoRow label="Hạn nhận" value={remaining > 0 ? `Còn khoảng ${remaining} phút` : 'Đang kiểm tra hạn nhận'} />}
+            <InfoRow label="Người nhờ" value={request.requester.display_name} />
+            {request.status === 'open' && <InfoRow label="Hạn nhận" value={remaining > 0 ? `Còn ${remaining} phút` : 'Đang kiểm tra hạn nhận'} />}
           </>
         )}
         <InfoRow label="Điểm thưởng" value={`+${request.reward_points} điểm`} reward />
@@ -83,7 +83,7 @@ export function HelperRequestContent({ request, signedInId, referenceLabel, dist
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
       {allowed.accept && (
         <>
-          <Text style={styles.text}>Hướng dẫn gặp riêng và trò chuyện sẽ mở sau khi bạn nhận giúp.</Text>
+          <Text style={styles.text}>Hướng dẫn gặp và trò chuyện sẽ mở sau khi bạn nhận giúp.</Text>
           <PrimaryButton label="Nhận giúp" onPress={() => onAction('accept')} disabled={busy} busy={action === 'accept'} />
         </>
       )}

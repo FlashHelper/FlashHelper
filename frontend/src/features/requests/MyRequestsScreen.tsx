@@ -10,7 +10,7 @@ import { RequestListCard } from './RequestListCard';
 import { requestsApi, type HelpRequest, type MyRequestsFilter, type RequestHistoryScope } from './requestsApi';
 
 const filters: { value: MyRequestsFilter; label: string }[] = [
-  { value: 'requested', label: 'Đã nhờ' },
+  { value: 'requested', label: 'Đã gửi' },
   { value: 'in_progress', label: 'Đang giúp' },
   { value: 'awaiting_confirmation', label: 'Chờ xác nhận' },
 ];

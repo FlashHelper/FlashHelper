@@ -23,8 +23,7 @@ export function RequestCard({ request, onOpen }: { request: HelpRequest; onOpen:
       <View style={styles.divider} />
       <View style={styles.row}>
         <View style={styles.flex}>
-          <Text style={styles.requesterLabel}>Người nhờ</Text>
-          <Text style={styles.requester}>{request.requester.display_name}{request.requester.is_verified && ' · HCMUT ✓'}</Text>
+          <Text style={styles.requester}>{request.requester.display_name}</Text>
         </View>
         {request.distance_m !== undefined && (
           <Text accessibilityLabel={`Cách khoảng ${Math.round(request.distance_m)} mét`} style={styles.distance}>
@@ -47,7 +46,6 @@ const styles = StyleSheet.create({
   pin: { height: 23.9108, width: 27.936 },
   placeLabel: { color: authColors.darkBlue, fontFamily: authFonts.bold, fontSize: 12, lineHeight: 17, textAlign: 'center' },
   divider: { backgroundColor: '#0000001A', height: 1, maxWidth: '100%', width: 291 },
-  requesterLabel: { color: '#4646A6', fontFamily: authFonts.medium, fontSize: 12, lineHeight: 24 },
   requester: { color: authColors.darkBlue, fontFamily: authFonts.regular, fontSize: 14, lineHeight: 24 },
   distance: { backgroundColor: '#1177C1', borderRadius: 24, color: authColors.white, fontFamily: authFonts.bold, fontSize: 13, lineHeight: 24, overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 10 },
 });

@@ -68,7 +68,6 @@ export function RequestLocationStep({ items, initialId, initialDetails, loading,
       {selected && <Text style={styles.label}>Địa điểm đã chọn · {selected.name}</Text>}
       <RequestField label="Hướng dẫn gặp riêng" value={details} onChangeText={(value) => { setDetails(value); setError(null); }}
         placeholder="Ví dụ: gặp ở sảnh cạnh thang máy" multiline />
-      <Text style={styles.text}>Vị trí công khai là khu vực đã chọn. Người được giao hỗ trợ mới có thể xem hướng dẫn gặp trong thời hạn API cho phép.</Text>
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
       <PrimaryButton label="Xác nhận vị trí" onPress={confirm} disabled={loading || failed} />
     </>

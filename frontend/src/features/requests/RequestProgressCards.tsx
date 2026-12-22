@@ -44,7 +44,6 @@ export function RequestPersonCard({ person, role, onChat, chatDisabled }: {
       <View style={styles.avatar}><Text style={styles.label}>{displayInitials(person.display_name)}</Text></View>
       <View style={styles.flex}>
         <Text style={styles.label}>{person.display_name}{role && ` (${role})`}</Text>
-        {person.is_verified && <Text style={styles.verified}>✓ Email HCMUT</Text>}
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Mở trò chuyện" accessibilityState={{ disabled: chatDisabled }}
         disabled={chatDisabled} onPress={onChat} style={styles.chatButton}>
@@ -68,7 +67,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   person: { alignItems: 'center', flexDirection: 'row' },
   avatar: { alignItems: 'center', backgroundColor: '#E6E8FA', borderRadius: 22, height: 44, justifyContent: 'center', width: 44 },
-  verified: { alignSelf: 'flex-start', backgroundColor: '#E4F1FB', borderRadius: 8, color: '#075E97', fontFamily: authFonts.medium, fontSize: 12, marginTop: 6, overflow: 'hidden', padding: 5 },
   chatButton: { alignItems: 'center', backgroundColor: authColors.primary, borderRadius: 22, height: 44, justifyContent: 'center', width: 44 },
   chat: { width: 20, height: 20 },
 });

@@ -11,7 +11,7 @@ import { requestHistorySections } from './requestHistory';
 import { requestsApi, type HelpRequest, type RequestHistoryScope } from './requestsApi';
 
 const tabs: { value: RequestHistoryScope; label: string }[] = [
-  { value: 'requested', label: 'Đã nhờ' },
+  { value: 'requested', label: 'Đã gửi' },
   { value: 'helped', label: 'Đã giúp' },
 ];
 

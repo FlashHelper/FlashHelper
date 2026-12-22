@@ -99,7 +99,7 @@ export function CreateRequestScreen({ identity, onPreviewCreate, onCreated, onSe
     setError(null);
     const result = prepareRequest({ ...draft, locationId: location?.id ?? null });
     if ('error' in result || !location) {
-      setError('error' in result ? result.error : 'Chọn địa điểm hỗ trợ ở Đông Hòa.');
+      setError('error' in result ? result.error : 'Chọn địa điểm hỗ trợ');
       return;
     }
     setReview({ body: result.body, locationName: location.name });
