@@ -1,2 +1,6 @@
 .env
+.env.prod
 bin
+.neon
+node_modules/
+.env.local
