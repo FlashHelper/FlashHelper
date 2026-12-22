@@ -16,7 +16,7 @@ export function RequestListCard({ request, scope, onOpen }: { request: HelpReque
     <Pressable accessibilityRole="button" accessibilityLabel={`${request.title}, ${label}`} onPress={onOpen} style={styles.card}>
       <View style={styles.row}>
         {(request.status === 'open' || request.helper === null) && (
-          <Image source={require('../../../assets/requester/requesterCard.svg')} style={styles.requesterIcon} />
+          <Image source={require('../../../assets/profile/contacts.svg')} style={styles.requesterIcon} />
         )}
         <Text style={styles.date}>{date.toDateString() === new Date().toDateString() ? 'Hôm nay' : formatDate.format(date)}</Text>
       </View>

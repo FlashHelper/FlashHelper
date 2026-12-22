@@ -56,7 +56,8 @@ export function RequestLocationStep({ items, initialId, initialDetails, loading,
             return (
               <Pressable key={item.id} accessibilityRole="radio" accessibilityState={{ checked }}
                 onPress={() => { setLocationId(item.id); setError(null); }} style={styles.location}>
-                <Image style={styles.searchIcon} source={checked ? require('../../../assets/requester/catalogPin.svg') : require('../../../assets/requester/catalogPinInactive.svg')} />
+                <Image style={styles.searchIcon} source={require('../../../assets/requester/catalogPin.svg')}
+                  tintColor={checked ? undefined : '#8C8C99'} />
                 <Text style={[styles.inputText, styles.searchInput]}>{item.name}</Text>
                 <View style={[styles.radio, checked && styles.checked]} />
               </Pressable>
@@ -105,7 +106,8 @@ export function RequestReview({ body, identity, locationName, busy, error, onEdi
       </View>
       <View style={styles.card}>
         <View style={styles.checkRow}>
-          <View style={styles.checkMark}><Image source={require('../../../assets/requester/reviewCheck.svg')} style={styles.checkIcon} /></View>
+          <View style={styles.checkMark}><Image source={require('../../../assets/communications/check.svg')}
+            style={styles.checkIcon} /></View>
           <Text style={styles.text}>Đã chọn địa điểm và nhập hướng dẫn gặp</Text>
         </View>
       </View>

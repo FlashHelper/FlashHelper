@@ -48,9 +48,7 @@ export function FaqScreen({ onHome }: { onHome: () => void }) {
   return (
     <SupportPage onHome={onHome}>
       <Text accessibilityRole="header" style={styles.title}>Hỏi đáp</Text>
-      <View style={styles.divider}>
-        <Image source={require('../../../assets/profile/faqDivider.svg')} style={styles.line} />
-      </View>
+      <View style={styles.divider} />
       {faqGroups.map(({ title, items }) => (
         <View key={title} style={styles.questions}>
           <Text accessibilityRole="header" style={styles.heading}>{title}</Text>
@@ -60,7 +58,8 @@ export function FaqScreen({ onHome }: { onHome: () => void }) {
               <View key={id} style={styles.item}>
                 <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setExpanded(open ? undefined : id)} style={styles.question}>
                   <Text style={styles.questionText}>{question}</Text>
-                  <Image source={open ? require('../../../assets/profile/chevronUp.svg') : require('../../../assets/profile/chevronDown.svg')} style={styles.chevron} />
+                  <Image source={require('../../../assets/profile/chevronDown.svg')}
+                    style={[styles.chevron, open && styles.chevronUp]} />
                 </Pressable>
                 {open && <Text style={styles.answer}>{answer}</Text>}
               </View>
@@ -115,14 +114,14 @@ const styles = StyleSheet.create({
   cardTitle: { color: authColors.ink, fontFamily: authFonts.medium, fontSize: 14, lineHeight: 20, textAlign: 'center' },
   cardHint: { color: authColors.muted, fontFamily: authFonts.regular, fontSize: 12, lineHeight: 17, textAlign: 'center' },
   error: { color: authColors.error, fontFamily: authFonts.regular, fontSize: 14 },
-  divider: { height: 1, overflow: 'hidden' },
-  line: { height: 1, width: 375 },
+  divider: { backgroundColor: '#0000001A', height: 1, width: '100%' },
   questions: { gap: 8 },
   heading: { color: '#0768A8', fontFamily: authFonts.bold, fontSize: 16, lineHeight: 24, marginBottom: 4 },
   item: { borderBottomColor: authColors.border, borderBottomWidth: StyleSheet.hairlineWidth },
   question: { alignItems: 'center', flexDirection: 'row', gap: 12, justifyContent: 'space-between', minHeight: 55, paddingVertical: 10 },
   questionText: { color: authColors.darkBlue, flex: 1, fontFamily: authFonts.medium, fontSize: 14, lineHeight: 21 },
   chevron: { height: 24, width: 24 },
+  chevronUp: { transform: [{ rotate: '180deg' }] },
   answer: { color: authColors.muted, fontFamily: authFonts.regular, fontSize: 14, lineHeight: 23, paddingBottom: 14 },
   home: { alignItems: 'center', borderColor: authColors.border, borderRadius: 16, borderWidth: 1, flexDirection: 'row', gap: 8, justifyContent: 'center', minHeight: 56, padding: 12 },
   homeLabel: { color: authColors.ink, fontFamily: authFonts.bold, fontSize: 14 },

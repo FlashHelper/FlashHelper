@@ -20,9 +20,7 @@ export function RequestCard({ request, onOpen }: { request: HelpRequest; onOpen:
           <Text style={styles.placeLabel}>{request.location.approximate_label}</Text>
         </View>
       </View>
-      <View style={styles.divider}>
-        <Image source={require('../../../assets/home/divider.svg')} style={styles.dividerImage} />
-      </View>
+      <View style={styles.divider} />
       <View style={styles.row}>
         <View style={styles.flex}>
           <Text style={styles.requesterLabel}>Người nhờ</Text>
@@ -48,8 +46,7 @@ const styles = StyleSheet.create({
   place: { alignItems: 'center', maxWidth: '30%', minWidth: 56 },
   pin: { height: 23.9108, width: 27.936 },
   placeLabel: { color: authColors.darkBlue, fontFamily: authFonts.bold, fontSize: 12, lineHeight: 17, textAlign: 'center' },
-  divider: { height: 1, overflow: 'hidden' },
-  dividerImage: { height: 1, width: 291 },
+  divider: { backgroundColor: '#0000001A', height: 1, maxWidth: '100%', width: 291 },
   requesterLabel: { color: '#4646A6', fontFamily: authFonts.medium, fontSize: 12, lineHeight: 24 },
   requester: { color: authColors.darkBlue, fontFamily: authFonts.regular, fontSize: 14, lineHeight: 24 },
   distance: { backgroundColor: '#1177C1', borderRadius: 24, color: authColors.white, fontFamily: authFonts.bold, fontSize: 13, lineHeight: 24, overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 10 },

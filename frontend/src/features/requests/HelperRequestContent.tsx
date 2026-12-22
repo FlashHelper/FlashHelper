@@ -77,7 +77,7 @@ export function HelperRequestContent({ request, signedInId, referenceLabel, dist
       {assigned && (
         <>
           <RequestPersonCard person={request.requester} role="người nhờ" onChat={onChat} chatDisabled={action !== undefined} />
-          <RequestTimeline title="Tiến trình" steps={steps} checkIcon={require('../../../assets/helper/done.svg')} />
+          <RequestTimeline title="Tiến trình" steps={steps} />
         </>
       )}
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}

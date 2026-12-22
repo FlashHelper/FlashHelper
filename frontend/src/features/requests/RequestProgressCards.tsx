@@ -1,4 +1,4 @@
-import { Image, type ImageProps } from 'expo-image';
+import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { displayInitials } from '@/features/auth/profileForm';
@@ -9,10 +9,9 @@ export const requestTime = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', m
 
 type Step = { label: string; time: string | null; active?: boolean };
 
-export function RequestTimeline({ title, steps, checkIcon = require('../../../assets/requester/timelineCheck.svg') }: {
+export function RequestTimeline({ title, steps }: {
   title: string;
   steps: Step[];
-  checkIcon?: ImageProps['source'];
 }) {
   return (
     <View style={styles.card}>
@@ -21,7 +20,8 @@ export function RequestTimeline({ title, steps, checkIcon = require('../../../as
         <View key={index} style={styles.step}>
           {index < steps.length - 1 && <View style={[styles.stepLine, time && styles.done]} />}
           <View style={[styles.stepIcon, time && styles.done, active && styles.active]}>
-            {time && <Image source={checkIcon} style={styles.check} />}
+            {time && <Image source={require('../../../assets/communications/check.svg')}
+              tintColor={authColors.white} style={styles.check} />}
           </View>
           <View style={styles.flex}>
             <Text style={time || active ? styles.label : styles.text}>{label}</Text>
@@ -48,7 +48,7 @@ export function RequestPersonCard({ person, role, onChat, chatDisabled }: {
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Mở trò chuyện" accessibilityState={{ disabled: chatDisabled }}
         disabled={chatDisabled} onPress={onChat} style={styles.chatButton}>
-        <Image source={require('../../../assets/requester/chat.svg')} style={styles.chat} />
+        <Image source={require('../../../assets/communications/message.svg')} tintColor={authColors.white} style={styles.chat} />
       </Pressable>
     </View>
   );

@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useForegroundPolling } from '@/navigation/useForegroundPolling';
 import { isUnauthorized } from '@/services/api';
@@ -38,7 +38,10 @@ export function SelectedNotificationBell({ previewUnread }: { previewUnread?: nu
   const status = useAppSelector(selectNotifications);
   const unread = previewUnread ?? (status.isError ? 0 : status.data?.pages[0]?.unread_count ?? 0);
   return unread > 0
-    ? <Image source={require('../../../assets/communications/selectedBell.svg')} style={styles.selected} />
+    ? <View style={styles.selected}>
+        <Image source={require('../../../assets/home/notifications.svg')} style={styles.selectedIcon} />
+        <View style={styles.selectedDot} />
+      </View>
     : <Image source={require('../../../assets/home/notifications.svg')} style={styles.bell} />;
 }
 
@@ -47,4 +50,6 @@ const styles = StyleSheet.create({
   bell: { height: 24, width: 24 },
   count: { backgroundColor: '#B93A19', borderRadius: 8, color: authColors.white, fontFamily: authFonts.bold, fontSize: 9, minWidth: 15, overflow: 'hidden', paddingHorizontal: 3, position: 'absolute', right: -3, textAlign: 'center', top: 0 },
   selected: { height: 26, width: 26 },
+  selectedIcon: { height: 24, left: 0, position: 'absolute', top: 2, width: 24 },
+  selectedDot: { backgroundColor: '#F15223', borderRadius: 2, height: 4, position: 'absolute', right: 0, top: 0, width: 4 },
 });

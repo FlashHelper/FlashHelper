@@ -1,5 +1,4 @@
 import { useIsFocused } from '@react-navigation/native';
-import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -67,7 +66,7 @@ export function MyRequestsScreen({ previewItems, previewHelping, onOpen, onOpenH
               </Pressable>
             </View>
             {total !== undefined && !reload && <Text style={styles.body}>{total} yêu cầu</Text>}
-            <Image source={require('../../../assets/requester/listDivider.svg')} style={styles.divider} />
+            <View style={styles.divider} />
           </View>
         )}
         ListEmptyComponent={query.isFetching && !query.currentData ? <ActivityIndicator color={authColors.primary} /> : reload ? (
@@ -100,7 +99,7 @@ const styles = StyleSheet.create({
   filterLabel: { color: authColors.darkBlue, fontFamily: authFonts.medium, fontSize: 13 },
   activeFilter: { backgroundColor: authColors.darkBlue, borderColor: authColors.darkBlue },
   activeFilterLabel: { color: authColors.white },
-  divider: { height: 1, width: 375 },
+  divider: { backgroundColor: '#0000001A', height: 1, width: '100%' },
   body: { color: authColors.muted, fontFamily: authFonts.regular, fontSize: 14, lineHeight: 20 },
   link: { color: authColors.darkBlue, fontFamily: authFonts.medium, fontSize: 14 },
   state: { gap: 12 },
