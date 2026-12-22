@@ -104,7 +104,7 @@ function ContactCard({ title, hint, icon, backgroundColor, onPress }: {
 
 const styles = StyleSheet.create({
   screen: { backgroundColor: authColors.darkBlue, flex: 1 },
-  sheet: { backgroundColor: authColors.white, borderTopLeftRadius: 40, borderTopRightRadius: 40, flex: 1, overflow: 'hidden' },
+  sheet: { backgroundColor: authColors.white, flex: 1, overflow: 'hidden' },
   content: { alignSelf: 'center', flexGrow: 1, gap: 32, justifyContent: 'space-between', maxWidth: 560, padding: 28, width: '100%' },
   body: { gap: 24 },
   title: { color: '#0A0A1A', fontFamily: authFonts.bold, fontSize: 34, letterSpacing: -1.3, lineHeight: 44 },

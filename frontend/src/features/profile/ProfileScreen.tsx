@@ -1,12 +1,10 @@
 import { Image, type ImageProps } from 'expo-image';
-import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { profileApi, type Me } from '@/features/auth/authApi';
 import { displayInitials } from '@/features/auth/profileForm';
-import { MainHeader } from '@/navigation/MainHeader';
 import { useForegroundPolling } from '@/navigation/useForegroundPolling';
 import { isUnauthorized } from '@/services/api';
 import { authColors, authFonts } from '@/ui/authStyles';
@@ -16,7 +14,6 @@ type Props = {
   profile: Me;
   preview: boolean;
   signingOut: boolean;
-  bell: ReactNode;
   onRefreshProfile: (profile: Me) => void;
   onSessionExpired: () => void;
   onEdit: () => void;
@@ -27,7 +24,7 @@ type Props = {
   onDelete: () => void;
 };
 
-export function ProfileScreen({ profile, preview, signingOut, bell, onRefreshProfile, onSessionExpired, onEdit, onContacts, onHistory, onContactUs, onLogout, onDelete }: Props) {
+export function ProfileScreen({ profile, preview, signingOut, onRefreshProfile, onSessionExpired, onEdit, onContacts, onHistory, onContactUs, onLogout, onDelete }: Props) {
   const { focused, foreground } = useForegroundPolling();
   const query = profileApi.useGetMeQuery(undefined, { skip: preview || !focused || !foreground, refetchOnMountOrArgChange: true });
   const [updateMe, updating] = profileApi.useUpdateMeMutation();
@@ -68,9 +65,7 @@ export function ProfileScreen({ profile, preview, signingOut, bell, onRefreshPro
   const disabled = signingOut || updating.isLoading || query.isFetching;
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
-      {focused && <StatusBar style="light" />}
-      <MainHeader title="Hồ sơ" notificationBell={bell} />
+    <SafeAreaView style={styles.screen} edges={['left', 'right']}>
       <ScrollView style={styles.sheet} contentContainerStyle={styles.content}>
         {query.isError ? (
           <View style={styles.state}>
@@ -156,7 +151,7 @@ function ProfileRow({ title, subtitle, icon, onPress, busy }: {
 
 const styles = StyleSheet.create({
   screen: { backgroundColor: authColors.darkBlue, flex: 1 },
-  sheet: { backgroundColor: authColors.white, borderTopLeftRadius: 40, borderTopRightRadius: 40, flex: 1, overflow: 'hidden' },
+  sheet: { backgroundColor: authColors.white, flex: 1, overflow: 'hidden' },
   content: { alignSelf: 'center', gap: 20, maxWidth: 560, padding: 20, width: '100%' },
   identity: { alignItems: 'center', gap: 8 },
   avatar: { alignItems: 'center', backgroundColor: '#E7EAFB', borderRadius: 36, height: 72, justifyContent: 'center', width: 72 },

@@ -61,7 +61,7 @@ export function ContactsScreen({ previewContacts, onSessionExpired }: { previewC
 
 const styles = StyleSheet.create({
   screen: { backgroundColor: authColors.darkBlue, flex: 1 },
-  sheet: { backgroundColor: authColors.white, borderTopLeftRadius: 36, borderTopRightRadius: 36, flex: 1, overflow: 'hidden' },
+  sheet: { backgroundColor: authColors.white, flex: 1, overflow: 'hidden' },
   content: { alignSelf: 'center', gap: 14, maxWidth: 560, padding: 24, width: '100%' },
   state: { gap: 12 },
   contact: { alignItems: 'center', borderColor: authColors.border, borderRadius: 16, borderWidth: 1, flexDirection: 'row', gap: 14, padding: 14 },

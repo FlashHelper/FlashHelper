@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
   bar: { backgroundColor: authColors.darkBlue, overflow: 'visible', zIndex: 1 },
   shape: { height: 245, position: 'absolute', top: -101, width: 517 },
   shapeImage: { height: 245, width: 517 },
-  tabs: { alignSelf: 'center', flexDirection: 'row', height: 61 },
+  tabs: { alignSelf: 'center', flexDirection: 'row', height: 60 },
   tab: { alignItems: 'center', justifyContent: 'center' },
   activeTouchTarget: { height: 99, top: -38 },
   createButton: { alignItems: 'center', backgroundColor: authColors.primary, borderRadius: 25, height: 50, justifyContent: 'center', position: 'absolute', top: 5.5, width: 50 },
@@ -90,5 +90,5 @@ const styles = StyleSheet.create({
   active: { alignItems: 'center', height: 99, position: 'absolute', top: -38 },
   circle: { backgroundColor: authColors.white, borderRadius: 25, height: 50, position: 'absolute', top: 16.5, width: 50 },
   activeIcon: { position: 'absolute', top: 30 },
-  activeLabel: { color: authColors.white, fontFamily: authFonts.medium, fontSize: 12, position: 'absolute', top: 82 },
+  activeLabel: { color: authColors.white, fontFamily: authFonts.medium, fontSize: 12, position: 'absolute', top: 75 },
 });

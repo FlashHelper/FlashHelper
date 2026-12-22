@@ -1,11 +1,9 @@
 import { useIsFocused } from '@react-navigation/native';
 import { Image } from 'expo-image';
-import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { MainHeader } from '@/navigation/MainHeader';
 import { apiErrorCode, isUnauthorized } from '@/services/api';
 import { authColors, authFonts } from '@/ui/authStyles';
 import { PrimaryButton } from '@/ui/PrimaryButton';
@@ -19,7 +17,6 @@ const filters: { value: MyRequestsFilter; label: string }[] = [
 ];
 
 type Props = {
-  notificationBell: ReactNode;
   previewItems?: HelpRequest[];
   previewHelping?: HelpRequest[];
   onOpen: (id: number) => void;
@@ -27,7 +24,7 @@ type Props = {
   onSessionExpired: () => void;
 };
 
-export function MyRequestsScreen({ notificationBell, previewItems, previewHelping, onOpen, onOpenHistory, onSessionExpired }: Props) {
+export function MyRequestsScreen({ previewItems, previewHelping, onOpen, onOpenHistory, onSessionExpired }: Props) {
   const focused = useIsFocused();
   const [filter, setFilter] = useState<MyRequestsFilter>('requested');
   const query = requestsApi.useGetMyRequestsInfiniteQuery(filter, {
@@ -45,9 +42,7 @@ export function MyRequestsScreen({ notificationBell, previewItems, previewHelpin
   }, [query.error, onSessionExpired]);
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
-      {focused && <StatusBar style="light" />}
-      <MainHeader title="Yêu cầu" notificationBell={notificationBell} />
+    <SafeAreaView style={styles.screen} edges={['left', 'right']}>
       <FlatList
         style={styles.sheet}
         contentContainerStyle={styles.content}
@@ -95,7 +90,7 @@ export function MyRequestsScreen({ notificationBell, previewItems, previewHelpin
 
 const styles = StyleSheet.create({
   screen: { backgroundColor: authColors.darkBlue, flex: 1 },
-  sheet: { backgroundColor: authColors.white, borderTopLeftRadius: 40, borderTopRightRadius: 40, flex: 1, overflow: 'hidden' },
+  sheet: { backgroundColor: authColors.white, flex: 1, overflow: 'hidden' },
   content: { alignSelf: 'center', gap: 20, maxWidth: 560, padding: 24, width: '100%' },
   heading: { gap: 20, overflow: 'hidden' },
   title: { color: authColors.darkBlue, fontFamily: authFonts.bold, fontSize: 18 },

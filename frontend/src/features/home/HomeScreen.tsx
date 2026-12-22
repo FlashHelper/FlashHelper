@@ -1,7 +1,6 @@
 import { useIsFocused } from '@react-navigation/native';
 import { Image } from 'expo-image';
-import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -12,7 +11,6 @@ import { locationsApi } from '@/features/locations/locationsApi';
 import { CategoryChips } from '@/features/requests/CategoryChips';
 import type { Category } from '@/features/requests/requestDraft';
 import { requestsApi, type HelpRequest } from '@/features/requests/requestsApi';
-import { MainHeader } from '@/navigation/MainHeader';
 import { apiErrorCode, isUnauthorized } from '@/services/api';
 import { authColors, authFonts } from '@/ui/authStyles';
 import { PrimaryButton } from '@/ui/PrimaryButton';
@@ -23,14 +21,13 @@ const availabilityDuration = 15 * 60_000;
 
 type Props = {
   profile: Me;
-  notificationBell: ReactNode;
   previewItems?: HelpRequest[];
   onProfileChange: (profile: Me) => void;
   onSessionExpired: () => void;
   onOpenRequest: (id: number, distance?: number, referenceLabel?: string) => void;
 };
 
-export function HomeScreen({ profile, notificationBell, previewItems, onProfileChange, onSessionExpired, onOpenRequest }: Props) {
+export function HomeScreen({ profile, previewItems, onProfileChange, onSessionExpired, onOpenRequest }: Props) {
   const focused = useIsFocused();
   const preview = previewItems !== undefined;
   const [locationId, setLocationId] = useState(profile.available_location_id ?? (preview ? previewLocations[0].id : null));
@@ -135,9 +132,7 @@ export function HomeScreen({ profile, notificationBell, previewItems, onProfileC
   }
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
-      {focused && <StatusBar style="light" />}
-      <MainHeader title="Trang chủ" notificationBell={notificationBell} />
+    <SafeAreaView style={styles.screen} edges={['left', 'right']}>
       <FlatList
         style={styles.list}
         contentContainerStyle={styles.content}
@@ -210,7 +205,7 @@ export function HomeScreen({ profile, notificationBell, previewItems, onProfileC
 
 const styles = StyleSheet.create({
   screen: { backgroundColor: authColors.darkBlue, flex: 1 },
-  list: { backgroundColor: authColors.white, borderTopLeftRadius: 40, borderTopRightRadius: 40, flex: 1, overflow: 'hidden' },
+  list: { backgroundColor: authColors.white, flex: 1, overflow: 'hidden' },
   content: { alignSelf: 'center', gap: 20, maxWidth: 560, paddingBottom: 20, paddingHorizontal: 20, paddingTop: 20, width: '100%' },
   intro: { gap: 20 },
   greeting: { gap: 5 },

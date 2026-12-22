@@ -185,7 +185,7 @@ export function NotificationsScreen({ signedInId, previewItems, previewRequests,
 
 const styles = StyleSheet.create({
   safe: { backgroundColor: authColors.darkBlue, flex: 1 },
-  sheet: { backgroundColor: authColors.white, borderTopLeftRadius: 40, borderTopRightRadius: 40, flex: 1, overflow: 'hidden' },
+  sheet: { backgroundColor: authColors.white, flex: 1, overflow: 'hidden' },
   content: { alignSelf: 'center', maxWidth: 560, padding: 24, width: '100%' },
   top: { gap: 8, marginBottom: 8 },
   actions: { alignItems: 'center', flexDirection: 'row', gap: 10, justifyContent: 'space-between' },
