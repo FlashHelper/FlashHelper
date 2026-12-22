@@ -150,7 +150,7 @@ export function HomeScreen({ profile, previewItems, onProfileChange, onSessionEx
             <View style={styles.availability}>
               <View style={styles.flex}>
                 <Text style={styles.switchLabel}>Sẵn sàng giúp đỡ</Text>
-                <Text style={styles.switchHint}>Nhận thông báo khi có yêu cầu trong bán kính 300 m</Text>
+                <Text style={styles.switchHint}>Thông báo khi có yêu cầu trong bán kính 300m</Text>
               </View>
               <Switch
                 accessibilityLabel="Sẵn sàng giúp đỡ"
