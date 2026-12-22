@@ -2,7 +2,7 @@ import { useIsFocused } from '@react-navigation/native';
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { trackEvent } from '@/config/telemetry';
@@ -158,19 +158,16 @@ export function HomeScreen({ profile, notificationBell, previewItems, onProfileC
                 <Text style={styles.switchLabel}>Sẵn sàng giúp đỡ</Text>
                 <Text style={styles.switchHint}>Nhận thông báo khi có yêu cầu trong bán kính 300 m</Text>
               </View>
-              <Pressable
-                accessibilityRole="switch"
+              <Switch
                 accessibilityLabel="Sẵn sàng giúp đỡ"
-                accessibilityState={{ checked: available, disabled: update.isLoading, busy: update.isLoading }}
+                accessibilityState={{ busy: update.isLoading }}
                 disabled={update.isLoading}
-                hitSlop={10}
-                onPress={toggleAvailability}
-                style={styles.switch}
-              >
-                {update.isLoading ? <ActivityIndicator color={authColors.primary} /> : (
-                  <Image source={available ? require('../../../assets/home/toggleOn.svg') : require('../../../assets/home/toggleOff.svg')} style={styles.toggle} />
-                )}
-              </Pressable>
+                onValueChange={toggleAvailability}
+                value={available}
+                trackColor={{ false: '#C5C6D0', true: authColors.primary }}
+                ios_backgroundColor="#C5C6D0"
+                thumbColor={authColors.white}
+              />
             </View>
             {availabilityError && <Text accessibilityRole="alert" style={styles.error}>{availabilityError}</Text>}
             <View style={styles.nearbyHeader}>
@@ -227,8 +224,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   switchLabel: { color: authColors.darkBlue, fontFamily: authFonts.bold, fontSize: 14, letterSpacing: -0.3, lineHeight: 24 },
   switchHint: { color: '#666676', fontFamily: authFonts.regular, fontSize: 12, lineHeight: 16 },
-  switch: { alignItems: 'center', height: 24, justifyContent: 'center', width: 44 },
-  toggle: { height: 24, width: 44 },
   nearbyHeader: { alignItems: 'center', flexDirection: 'row', gap: 8, justifyContent: 'space-between' },
   sectionTitle: { color: authColors.darkBlue, flex: 1, fontFamily: authFonts.bold, fontSize: 18, letterSpacing: -0.4, lineHeight: 28 },
   locationButton: { maxWidth: '46%' },

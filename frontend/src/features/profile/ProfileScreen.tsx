@@ -1,7 +1,7 @@
 import { Image, type ImageProps } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { profileApi, type Me } from '@/features/auth/authApi';
@@ -98,17 +98,26 @@ export function ProfileScreen({ profile, preview, signingOut, bell, onRefreshPro
         {!query.isError && (
           <View style={styles.group}>
             <Text accessibilityRole="header" style={styles.heading}>THÔNG BÁO</Text>
-            <Pressable accessibilityRole="switch" accessibilityLabel="Bật thông báo" accessibilityState={{ checked: profile.notifications_enabled, disabled, busy: updating.isLoading }}
-              disabled={disabled} onPress={() => void toggleNotifications()} style={styles.row}>
-              <View style={styles.iconBox}><Image source={require('../../../assets/profile/bell.svg')} style={styles.bellIcon} /></View>
-              <View style={styles.copy}>
-                <Text style={styles.label}>Bật thông báo</Text>
-                <Text style={styles.hint}>Nhận cập nhật trong ứng dụng</Text>
-              </View>
-              {updating.isLoading ? <ActivityIndicator color={authColors.primary} style={styles.toggle} /> : (
-                <Image source={profile.notifications_enabled ? require('../../../assets/home/toggleOn.svg') : require('../../../assets/home/toggleOff.svg')} style={styles.toggle} />
-              )}
-            </Pressable>
+            <View style={styles.row}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Đổi cài đặt thông báo" disabled={disabled}
+                onPress={() => void toggleNotifications()} style={styles.notificationAction}>
+                <View style={styles.iconBox}><Image source={require('../../../assets/profile/bell.svg')} style={styles.bellIcon} /></View>
+                <View style={styles.copy}>
+                  <Text style={styles.label}>Bật thông báo</Text>
+                  <Text style={styles.hint}>Nhận cập nhật trong ứng dụng</Text>
+                </View>
+              </Pressable>
+              <Switch
+                accessibilityLabel="Bật thông báo"
+                accessibilityState={{ busy: updating.isLoading }}
+                disabled={disabled}
+                onValueChange={() => void toggleNotifications()}
+                value={profile.notifications_enabled}
+                trackColor={{ false: '#C5C6D0', true: authColors.primary }}
+                ios_backgroundColor="#C5C6D0"
+                thumbColor={authColors.white}
+              />
+            </View>
             {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
           </View>
         )}
@@ -158,6 +167,7 @@ const styles = StyleSheet.create({
   group: { gap: 5 },
   heading: { color: '#0768A8', fontFamily: authFonts.bold, fontSize: 15, letterSpacing: 0.65, marginBottom: 5 },
   row: { alignItems: 'center', borderBottomColor: authColors.border, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: 13, minHeight: 63, paddingVertical: 11 },
+  notificationAction: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: 13 },
   iconBox: { alignItems: 'center', justifyContent: 'center', width: 27 },
   icon: { height: 24, width: 24 },
   bellIcon: { height: 24, width: 20.6684 },
@@ -166,7 +176,6 @@ const styles = StyleSheet.create({
   copy: { flex: 1, gap: 3 },
   label: { color: authColors.darkBlue, fontFamily: authFonts.medium, fontSize: 16, lineHeight: 22 },
   hint: { color: authColors.muted, fontFamily: authFonts.regular, fontSize: 14, lineHeight: 21 },
-  toggle: { height: 24, width: 44 },
   error: { color: authColors.error, fontFamily: authFonts.medium, fontSize: 14, lineHeight: 21 },
   delete: { justifyContent: 'center', minHeight: 44, paddingLeft: 40 },
   state: { gap: 12 },
