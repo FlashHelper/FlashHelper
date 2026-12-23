@@ -1,5 +1,5 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { NavigationContainer, type NavigatorScreenParams } from '@react-navigation/native';
+import { getFocusedRouteNameFromRoute, NavigationContainer, type NavigatorScreenParams } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackNavigationOptions } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
@@ -39,6 +39,9 @@ import { authColors, authFonts } from '@/ui/authStyles';
 import { MainTabBar } from './MainTabBar';
 
 type MainTabs = { Home: undefined; MyRequests: undefined; Points: undefined; Profile: undefined };
+const mainTabTitles: Record<keyof MainTabs, string> = {
+  Home: 'Trang chủ', MyRequests: 'Yêu cầu', Points: 'Điểm thưởng', Profile: 'Hồ sơ',
+};
 
 type RootStackParamList = {
   Onboarding: undefined;
@@ -77,12 +80,13 @@ const previewProfile: Me = {
   location_updated_at: null,
 };
 
-const requestHeader = { headerShown: true, headerTintColor: authColors.darkBlue, headerTitleStyle: { fontFamily: authFonts.bold } };
 const darkHeader: NativeStackNavigationOptions = {
-  ...requestHeader,
+  headerShown: true,
   headerStyle: { backgroundColor: authColors.darkBlue },
+  headerBackground: () => <View style={styles.headerBackground} />,
   headerTintColor: authColors.white,
   headerTitleAlign: 'center',
+  headerTitleStyle: { fontFamily: authFonts.bold },
   statusBarStyle: 'light',
 };
 
@@ -307,8 +311,8 @@ export function RootNavigator() {
     setPreviewNotifications((items) => items.map((item) => selected.has(item.id) && item.read_at === null ? { ...item, read_at: now } : item));
   }
 
-  function notificationBell(onOpen: () => void, tintColor?: string) {
-    return <NotificationBell onOpen={onOpen} onSessionExpired={endExpiredSession} tintColor={tintColor}
+  function notificationBell(onOpen: () => void) {
+    return <NotificationBell onOpen={onOpen} onSessionExpired={endExpiredSession}
       previewUnread={previewUnread} />;
   }
 
@@ -328,30 +332,31 @@ export function RootNavigator() {
         {profile ? (
           profile.profile_completed ? (
             <>
-              <Stack.Screen name="Main">
+              <Stack.Screen name="Main" options={({ navigation, route }) => ({
+                ...darkHeader,
+                title: mainTabTitles[getFocusedRouteNameFromRoute(route) as keyof MainTabs] ?? mainTabTitles.Home,
+                headerRight: () => notificationBell(() => navigation.navigate('Notifications')),
+              })}>
                 {({ navigation }) => (
-                  <Tabs.Navigator screenOptions={{ headerShown: false }} tabBar={(props) => <MainTabBar {...props} />}>
+                  <Tabs.Navigator screenOptions={{ headerShown: false }} tabBar={(props) => <MainTabBar {...props} onCreateRequest={() => navigation.navigate('CreateRequest')} />}>
                     <Tabs.Screen name="Home">
-                      {() => <HomeScreen profile={profile} notificationBell={notificationBell(() => navigation.navigate('Notifications'))}
+                      {() => <HomeScreen profile={profile}
                         previewItems={isExpoGo ? previewNearby : undefined} onProfileChange={syncProfile} onSessionExpired={endExpiredSession}
-                        onOpenRequest={(requestId, distance, referenceLabel) => navigation.navigate('RequestDetail', { requestId, distance, referenceLabel })}
-                        onCreateRequest={() => navigation.navigate('CreateRequest')} />}
+                        onOpenRequest={(requestId, distance, referenceLabel) => navigation.navigate('RequestDetail', { requestId, distance, referenceLabel })} />}
                     </Tabs.Screen>
                     <Tabs.Screen name="MyRequests">
-                      {() => <MyRequestsScreen notificationBell={notificationBell(() => navigation.navigate('Notifications'))} previewItems={isExpoGo ? previewRequested : undefined}
+                      {() => <MyRequestsScreen previewItems={isExpoGo ? previewRequested : undefined}
                         previewHelping={previewHelped} onSessionExpired={endExpiredSession}
                         onOpen={(requestId) => navigation.navigate('RequestDetail', { requestId })}
-                        onOpenHistory={(scope) => navigation.navigate('RequestHistory', { scope })}
-                        onCreate={() => navigation.navigate('CreateRequest')} />}
+                        onOpenHistory={(scope) => navigation.navigate('RequestHistory', { scope })} />}
                     </Tabs.Screen>
                     <Tabs.Screen name="Points">
-                      {() => <PointsWalletScreen notificationBell={notificationBell(() => navigation.navigate('Notifications'))}
+                      {() => <PointsWalletScreen
                         previewWallet={previewWallet} onOpenHistory={(scope) => navigation.navigate('RequestHistory', { scope })}
                         onSessionExpired={endExpiredSession} />}
                     </Tabs.Screen>
                     <Tabs.Screen name="Profile">
                       {() => <ProfileScreen profile={profile} preview={isExpoGo} signingOut={accountAction === 'logout'}
-                        bell={notificationBell(() => navigation.navigate('Notifications'))}
                         onRefreshProfile={syncProfile} onSessionExpired={endExpiredSession}
                         onEdit={() => { setProfileError(null); navigation.navigate('EditProfile'); }}
                         onContacts={() => navigation.navigate('Contacts')}
@@ -368,7 +373,7 @@ export function RootNavigator() {
                   previewRequested={isExpoGo ? previewRequested : undefined} previewHelped={previewHelped}
                   onOpen={(requestId) => navigation.navigate('RequestDetail', { requestId })} onSessionExpired={endExpiredSession} />}
               </Stack.Screen>
-              <Stack.Screen name="EditProfile" options={{ ...requestHeader, title: 'Sửa hồ sơ' }}>
+              <Stack.Screen name="EditProfile" options={{ ...darkHeader, title: 'Sửa hồ sơ' }}>
                 {({ navigation }) => <AnonymousProfileScreen editing account={profile} loading={updateStatus.isLoading} error={profileError}
                   onSave={(update) => { void saveProfile(update).then((saved) => { if (saved && navigation.isFocused()) navigation.goBack(); }); }} />}
               </Stack.Screen>
@@ -384,14 +389,14 @@ export function RootNavigator() {
                 headerRight: () => notificationBell(() => navigation.navigate('Notifications')) })}>
                 {({ navigation }) => <FaqScreen onHome={() => navigation.popTo('Main', { screen: 'Home' })} />}
               </Stack.Screen>
-              <Stack.Screen name="DeleteAccount" options={{ ...requestHeader, title: 'Xóa tài khoản' }}>
+              <Stack.Screen name="DeleteAccount" options={{ ...darkHeader, title: 'Xóa tài khoản' }}>
                 {({ navigation }) => <DeleteAccountScreen preview={isExpoGo} busy={accountAction === 'delete'} failure={deleteError}
                   onDelete={() => void deleteAccount()}
                   onRequests={() => navigation.navigate('RequestHistory', { scope: 'requested' })}
                   onSupport={() => navigation.navigate('ContactUs')} />}
               </Stack.Screen>
-              <Stack.Screen name="RequestDetail" options={({ navigation }) => ({ ...requestHeader, title: 'Chi tiết yêu cầu',
-                headerRight: () => notificationBell(() => navigation.navigate('Notifications'), authColors.darkBlue) })}>
+              <Stack.Screen name="RequestDetail" options={({ navigation }) => ({ ...darkHeader, title: 'Chi tiết yêu cầu',
+                headerRight: () => notificationBell(() => navigation.navigate('Notifications')) })}>
                 {({ navigation, route }) => <RequestDetailScreen {...route.params} signedInId={profile.id}
                   previewItems={previewItems} onPreviewSettle={settleInPreview} onPreviewHelp={actInHelpPreview} onSessionExpired={endExpiredSession}
                   onBack={navigation.goBack}
@@ -401,12 +406,12 @@ export function RootNavigator() {
                     else navigation.navigate('RequestReport', { requestId });
                   }} />}
               </Stack.Screen>
-              <Stack.Screen name="CreateRequest" options={({ navigation }) => ({ ...requestHeader, title: 'Tạo yêu cầu',
-                headerRight: () => notificationBell(() => navigation.navigate('Notifications'), authColors.darkBlue) })}>
+              <Stack.Screen name="CreateRequest" options={({ navigation }) => ({ ...darkHeader, title: 'Tạo yêu cầu',
+                headerRight: () => notificationBell(() => navigation.navigate('Notifications')) })}>
                 {({ navigation }) => <CreateRequestScreen identity={profile.display_name} onPreviewCreate={isExpoGo ? createInPreview : undefined} onSessionExpired={endExpiredSession}
                   onCreated={(requestId) => navigation.replace('RequestDetail', { requestId })} />}
               </Stack.Screen>
-              <Stack.Screen name="RequestReport" options={{ ...requestHeader, title: 'Báo cáo yêu cầu' }}>
+              <Stack.Screen name="RequestReport" options={{ ...darkHeader, title: 'Báo cáo yêu cầu' }}>
                 {({ route }) => <RequestReportScreen {...route.params} signedInId={profile.id} preview={isExpoGo}
                   previewRequest={previewItems?.find(({ id }) => id === route.params.requestId)}
                   onSessionExpired={endExpiredSession} />}
@@ -451,4 +456,5 @@ export function RootNavigator() {
 
 const styles = StyleSheet.create({
   loading: { alignItems: 'center', backgroundColor: authColors.white, flex: 1, justifyContent: 'center' },
+  headerBackground: { backgroundColor: authColors.darkBlue, boxShadow: '0px 3px 7px rgba(0, 0, 0, 0.16)', flex: 1 },
 });

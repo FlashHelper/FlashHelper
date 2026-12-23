@@ -1,4 +1,4 @@
-import { Image, type ImageProps } from 'expo-image';
+import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { displayInitials } from '@/features/auth/profileForm';
@@ -9,10 +9,9 @@ export const requestTime = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', m
 
 type Step = { label: string; time: string | null; active?: boolean };
 
-export function RequestTimeline({ title, steps, checkIcon = require('../../../assets/requester/timelineCheck.svg') }: {
+export function RequestTimeline({ title, steps }: {
   title: string;
   steps: Step[];
-  checkIcon?: ImageProps['source'];
 }) {
   return (
     <View style={styles.card}>
@@ -21,7 +20,8 @@ export function RequestTimeline({ title, steps, checkIcon = require('../../../as
         <View key={index} style={styles.step}>
           {index < steps.length - 1 && <View style={[styles.stepLine, time && styles.done]} />}
           <View style={[styles.stepIcon, time && styles.done, active && styles.active]}>
-            {time && <Image source={checkIcon} style={styles.check} />}
+            {time && <Image source={require('../../../assets/communications/check.svg')}
+              tintColor={authColors.white} style={styles.check} />}
           </View>
           <View style={styles.flex}>
             <Text style={time || active ? styles.label : styles.text}>{label}</Text>
@@ -44,11 +44,10 @@ export function RequestPersonCard({ person, role, onChat, chatDisabled }: {
       <View style={styles.avatar}><Text style={styles.label}>{displayInitials(person.display_name)}</Text></View>
       <View style={styles.flex}>
         <Text style={styles.label}>{person.display_name}{role && ` (${role})`}</Text>
-        {person.is_verified && <Text style={styles.verified}>✓ Email HCMUT</Text>}
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Mở trò chuyện" accessibilityState={{ disabled: chatDisabled }}
         disabled={chatDisabled} onPress={onChat} style={styles.chatButton}>
-        <Image source={require('../../../assets/requester/chat.svg')} style={styles.chat} />
+        <Image source={require('../../../assets/communications/message.svg')} tintColor={authColors.white} style={styles.chat} />
       </Pressable>
     </View>
   );
@@ -68,7 +67,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   person: { alignItems: 'center', flexDirection: 'row' },
   avatar: { alignItems: 'center', backgroundColor: '#E6E8FA', borderRadius: 22, height: 44, justifyContent: 'center', width: 44 },
-  verified: { alignSelf: 'flex-start', backgroundColor: '#E4F1FB', borderRadius: 8, color: '#075E97', fontFamily: authFonts.medium, fontSize: 12, marginTop: 6, overflow: 'hidden', padding: 5 },
   chatButton: { alignItems: 'center', backgroundColor: authColors.primary, borderRadius: 22, height: 44, justifyContent: 'center', width: 44 },
   chat: { width: 20, height: 20 },
 });

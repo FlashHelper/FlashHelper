@@ -236,7 +236,7 @@ export function ChatScreen({ requestId, distance, actor, preview, previewRequest
 
 const styles = StyleSheet.create({
   safe: { backgroundColor: authColors.darkBlue, flex: 1 },
-  screen: { backgroundColor: authColors.white, borderTopLeftRadius: 40, borderTopRightRadius: 40, flex: 1, overflow: 'hidden' },
+  screen: { backgroundColor: authColors.white, flex: 1, overflow: 'hidden' },
   summary: { alignSelf: 'center', backgroundColor: '#F2F3FA', borderRadius: 16, gap: 12, marginTop: 20, maxWidth: 540, padding: 16, width: '88%' },
   summaryRow: { alignItems: 'center', flexDirection: 'row', gap: 10 },
   summaryText: { flex: 1, gap: 4 },

@@ -151,8 +151,8 @@ export function RequestDetailScreen({ requestId, distance, referenceLabel, signe
               <Text style={styles.label}>Địa điểm</Text>
               <Text style={styles.text}>{request.location.approximate_label} · Đông Hòa{distance !== undefined && ` · Cách khoảng ${Math.round(distance)} m`}</Text>
               {request.location.meeting_details && <Text style={styles.text}>{request.location.meeting_details}</Text>}
-              <Text style={styles.label}>Người nhờ</Text>
-              <Text style={styles.text}>{request.requester.display_name}{request.requester.is_verified && ' · HCMUT ✓'}</Text>
+              <Text style={styles.label}>Người gửi</Text>
+              <Text style={styles.text}>{request.requester.display_name}</Text>
               <Text style={styles.label}>Loại việc và thời gian dự kiến</Text>
               <Text style={styles.text}>{categories.find(({ value }) => value === request.category)?.label} · {request.estimated_minutes} phút</Text>
               <Text style={styles.label}>Điểm thưởng</Text>

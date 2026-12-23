@@ -43,7 +43,6 @@ export function ContactsScreen({ previewContacts, onSessionExpired }: { previewC
             <View style={styles.avatar}><Text style={styles.name}>{displayInitials(item.display_name)}</Text></View>
             <View style={styles.details}>
               <Text style={styles.name}>{item.display_name}</Text>
-              {item.is_verified && <Text style={styles.verified}>✓ Email HCMUT</Text>}
               {item.rating_average !== null && item.rating_count > 0 && (
                 <Text style={styles.detail}>{decimal.format(item.rating_average)}/5 · {item.rating_count} đánh giá</Text>
               )}
@@ -61,13 +60,12 @@ export function ContactsScreen({ previewContacts, onSessionExpired }: { previewC
 
 const styles = StyleSheet.create({
   screen: { backgroundColor: authColors.darkBlue, flex: 1 },
-  sheet: { backgroundColor: authColors.white, borderTopLeftRadius: 36, borderTopRightRadius: 36, flex: 1, overflow: 'hidden' },
+  sheet: { backgroundColor: authColors.white, flex: 1, overflow: 'hidden' },
   content: { alignSelf: 'center', gap: 14, maxWidth: 560, padding: 24, width: '100%' },
   state: { gap: 12 },
   contact: { alignItems: 'center', borderColor: authColors.border, borderRadius: 16, borderWidth: 1, flexDirection: 'row', gap: 14, padding: 14 },
   avatar: { alignItems: 'center', backgroundColor: '#EBEDFB', borderRadius: 23, height: 46, justifyContent: 'center', width: 46 },
   details: { flex: 1, gap: 3 },
   name: { color: authColors.darkBlue, fontFamily: authFonts.bold, fontSize: 16, lineHeight: 22 },
-  verified: { color: '#0768A8', fontFamily: authFonts.medium, fontSize: 13, lineHeight: 18 },
   detail: { color: authColors.muted, fontFamily: authFonts.regular, fontSize: 14, lineHeight: 21 },
 });

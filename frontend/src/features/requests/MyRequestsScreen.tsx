@@ -1,11 +1,8 @@
 import { useIsFocused } from '@react-navigation/native';
-import { Image } from 'expo-image';
-import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { MainHeader } from '@/navigation/MainHeader';
 import { apiErrorCode, isUnauthorized } from '@/services/api';
 import { authColors, authFonts } from '@/ui/authStyles';
 import { PrimaryButton } from '@/ui/PrimaryButton';
@@ -13,22 +10,20 @@ import { RequestListCard } from './RequestListCard';
 import { requestsApi, type HelpRequest, type MyRequestsFilter, type RequestHistoryScope } from './requestsApi';
 
 const filters: { value: MyRequestsFilter; label: string }[] = [
-  { value: 'requested', label: 'Đã nhờ' },
+  { value: 'requested', label: 'Đã gửi' },
   { value: 'in_progress', label: 'Đang giúp' },
   { value: 'awaiting_confirmation', label: 'Chờ xác nhận' },
 ];
 
 type Props = {
-  notificationBell: ReactNode;
   previewItems?: HelpRequest[];
   previewHelping?: HelpRequest[];
   onOpen: (id: number) => void;
-  onCreate: () => void;
   onOpenHistory: (scope: RequestHistoryScope) => void;
   onSessionExpired: () => void;
 };
 
-export function MyRequestsScreen({ notificationBell, previewItems, previewHelping, onOpen, onCreate, onOpenHistory, onSessionExpired }: Props) {
+export function MyRequestsScreen({ previewItems, previewHelping, onOpen, onOpenHistory, onSessionExpired }: Props) {
   const focused = useIsFocused();
   const [filter, setFilter] = useState<MyRequestsFilter>('requested');
   const query = requestsApi.useGetMyRequestsInfiniteQuery(filter, {
@@ -46,9 +41,7 @@ export function MyRequestsScreen({ notificationBell, previewItems, previewHelpin
   }, [query.error, onSessionExpired]);
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
-      {focused && <StatusBar style="light" />}
-      <MainHeader title="Yêu cầu" notificationBell={notificationBell} />
+    <SafeAreaView style={styles.screen} edges={['left', 'right']}>
       <FlatList
         style={styles.sheet}
         contentContainerStyle={styles.content}
@@ -73,7 +66,7 @@ export function MyRequestsScreen({ notificationBell, previewItems, previewHelpin
               </Pressable>
             </View>
             {total !== undefined && !reload && <Text style={styles.body}>{total} yêu cầu</Text>}
-            <Image source={require('../../../assets/requester/listDivider.svg')} style={styles.divider} />
+            <View style={styles.divider} />
           </View>
         )}
         ListEmptyComponent={query.isFetching && !query.currentData ? <ActivityIndicator color={authColors.primary} /> : reload ? (
@@ -90,14 +83,13 @@ export function MyRequestsScreen({ notificationBell, previewItems, previewHelpin
             disabled={query.isFetching && !query.isFetchingNextPage} busy={query.isFetchingNextPage} compact />
         ) : undefined}
       />
-      <View style={styles.create}><PrimaryButton label="Tạo yêu cầu mới" onPress={onCreate} dark compact /></View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { backgroundColor: authColors.darkBlue, flex: 1 },
-  sheet: { backgroundColor: authColors.white, borderTopLeftRadius: 40, borderTopRightRadius: 40, flex: 1, overflow: 'hidden' },
+  sheet: { backgroundColor: authColors.white, flex: 1, overflow: 'hidden' },
   content: { alignSelf: 'center', gap: 20, maxWidth: 560, padding: 24, width: '100%' },
   heading: { gap: 20, overflow: 'hidden' },
   title: { color: authColors.darkBlue, fontFamily: authFonts.bold, fontSize: 18 },
@@ -107,9 +99,8 @@ const styles = StyleSheet.create({
   filterLabel: { color: authColors.darkBlue, fontFamily: authFonts.medium, fontSize: 13 },
   activeFilter: { backgroundColor: authColors.darkBlue, borderColor: authColors.darkBlue },
   activeFilterLabel: { color: authColors.white },
-  divider: { height: 1, width: 375 },
+  divider: { backgroundColor: '#0000001A', height: 1, width: '100%' },
   body: { color: authColors.muted, fontFamily: authFonts.regular, fontSize: 14, lineHeight: 20 },
   link: { color: authColors.darkBlue, fontFamily: authFonts.medium, fontSize: 14 },
   state: { gap: 12 },
-  create: { backgroundColor: authColors.white, paddingHorizontal: 24, paddingVertical: 8 },
 });

@@ -38,7 +38,7 @@ export function prepareRequest(draft: RequestDraft): { body: CreateRequest } | {
 
   if (!title || [...title].length > 150 || title.includes('\0')) return { error: 'Nhập tiêu đề từ 1 đến 150 ký tự.' };
   if ([...description].length > 2000 || description.includes('\0')) return { error: 'Mô tả tối đa 2.000 ký tự.' };
-  if (draft.locationId === null) return { error: 'Chọn địa điểm hỗ trợ ở Đông Hòa.' };
+  if (draft.locationId === null) return { error: 'Chọn địa điểm hỗ trợ' };
   if (!meetingDetails || [...meetingDetails].length > 300 || meetingDetails.includes('\0')) {
     return { error: 'Nhập hướng dẫn gặp từ 1 đến 300 ký tự.' };
   }

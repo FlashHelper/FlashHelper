@@ -1,8 +1,7 @@
 import { useIsFocused } from '@react-navigation/native';
 import { Image } from 'expo-image';
-import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { trackEvent } from '@/config/telemetry';
@@ -12,7 +11,6 @@ import { locationsApi } from '@/features/locations/locationsApi';
 import { CategoryChips } from '@/features/requests/CategoryChips';
 import type { Category } from '@/features/requests/requestDraft';
 import { requestsApi, type HelpRequest } from '@/features/requests/requestsApi';
-import { MainHeader } from '@/navigation/MainHeader';
 import { apiErrorCode, isUnauthorized } from '@/services/api';
 import { authColors, authFonts } from '@/ui/authStyles';
 import { PrimaryButton } from '@/ui/PrimaryButton';
@@ -23,15 +21,13 @@ const availabilityDuration = 15 * 60_000;
 
 type Props = {
   profile: Me;
-  notificationBell: ReactNode;
   previewItems?: HelpRequest[];
   onProfileChange: (profile: Me) => void;
   onSessionExpired: () => void;
   onOpenRequest: (id: number, distance?: number, referenceLabel?: string) => void;
-  onCreateRequest: () => void;
 };
 
-export function HomeScreen({ profile, notificationBell, previewItems, onProfileChange, onSessionExpired, onOpenRequest, onCreateRequest }: Props) {
+export function HomeScreen({ profile, previewItems, onProfileChange, onSessionExpired, onOpenRequest }: Props) {
   const focused = useIsFocused();
   const preview = previewItems !== undefined;
   const [locationId, setLocationId] = useState(profile.available_location_id ?? (preview ? previewLocations[0].id : null));
@@ -136,9 +132,7 @@ export function HomeScreen({ profile, notificationBell, previewItems, onProfileC
   }
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
-      {focused && <StatusBar style="light" />}
-      <MainHeader title="Trang chủ" notificationBell={notificationBell} />
+    <SafeAreaView style={styles.screen} edges={['left', 'right']}>
       <FlatList
         style={styles.list}
         contentContainerStyle={styles.content}
@@ -156,21 +150,18 @@ export function HomeScreen({ profile, notificationBell, previewItems, onProfileC
             <View style={styles.availability}>
               <View style={styles.flex}>
                 <Text style={styles.switchLabel}>Sẵn sàng giúp đỡ</Text>
-                <Text style={styles.switchHint}>Nhận thông báo khi có yêu cầu trong bán kính 300 m</Text>
+                <Text style={styles.switchHint}>Thông báo khi có yêu cầu trong bán kính 300m</Text>
               </View>
-              <Pressable
-                accessibilityRole="switch"
+              <Switch
                 accessibilityLabel="Sẵn sàng giúp đỡ"
-                accessibilityState={{ checked: available, disabled: update.isLoading, busy: update.isLoading }}
+                accessibilityState={{ busy: update.isLoading }}
                 disabled={update.isLoading}
-                hitSlop={10}
-                onPress={toggleAvailability}
-                style={styles.switch}
-              >
-                {update.isLoading ? <ActivityIndicator color={authColors.primary} /> : (
-                  <Image source={available ? require('../../../assets/home/toggleOn.svg') : require('../../../assets/home/toggleOff.svg')} style={styles.toggle} />
-                )}
-              </Pressable>
+                onValueChange={toggleAvailability}
+                value={available}
+                trackColor={{ false: '#C5C6D0', true: authColors.primary }}
+                ios_backgroundColor="#C5C6D0"
+                thumbColor={authColors.white}
+              />
             </View>
             {availabilityError && <Text accessibilityRole="alert" style={styles.error}>{availabilityError}</Text>}
             <View style={styles.nearbyHeader}>
@@ -194,19 +185,16 @@ export function HomeScreen({ profile, notificationBell, previewItems, onProfileC
               <PrimaryButton label="Thử lại" onPress={refresh} dark compact />
             </View>
           ) : (
-            <Text style={styles.hint}>{location ? 'Chưa có yêu cầu phù hợp trong bán kính 300 m.' : 'Chọn một địa điểm ở Đông Hòa để tìm yêu cầu gần bạn.'}</Text>
+            <Text style={styles.hint}>{location ? 'Chưa có yêu cầu phù hợp trong bán kính 300 m.' : 'Chọn một địa điểm để tìm yêu cầu gần bạn.'}</Text>
           )
         }
-        ListFooterComponent={(
+        ListFooterComponent={nearby.hasNextPage && !reloadNearby ? (
           <View style={styles.state}>
-            <PrimaryButton label="Tạo yêu cầu mới" onPress={onCreateRequest} dark />
-            {nearby.hasNextPage && !reloadNearby && (
-              <PrimaryButton label={nearby.isFetchNextPageError ? 'Thử tải thêm' : 'Tải thêm'}
-                onPress={() => void nearby.fetchNextPage()} disabled={nearby.isFetching && !nearby.isFetchingNextPage}
-                busy={nearby.isFetchingNextPage} compact />
-            )}
+            <PrimaryButton label={nearby.isFetchNextPageError ? 'Thử tải thêm' : 'Tải thêm'}
+              onPress={() => void nearby.fetchNextPage()} disabled={nearby.isFetching && !nearby.isFetchingNextPage}
+              busy={nearby.isFetchingNextPage} compact />
           </View>
-        )}
+        ) : undefined}
       />
       <LocationPicker visible={picker !== null} items={catalog} selectedId={location?.id ?? null}
         loading={locations.isLoading} failed={locations.isError} onClose={() => setPicker(null)}
@@ -217,7 +205,7 @@ export function HomeScreen({ profile, notificationBell, previewItems, onProfileC
 
 const styles = StyleSheet.create({
   screen: { backgroundColor: authColors.darkBlue, flex: 1 },
-  list: { backgroundColor: authColors.white, borderTopLeftRadius: 40, borderTopRightRadius: 40, flex: 1, overflow: 'hidden' },
+  list: { backgroundColor: authColors.white, flex: 1, overflow: 'hidden' },
   content: { alignSelf: 'center', gap: 20, maxWidth: 560, paddingBottom: 20, paddingHorizontal: 20, paddingTop: 20, width: '100%' },
   intro: { gap: 20 },
   greeting: { gap: 5 },
@@ -227,8 +215,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   switchLabel: { color: authColors.darkBlue, fontFamily: authFonts.bold, fontSize: 14, letterSpacing: -0.3, lineHeight: 24 },
   switchHint: { color: '#666676', fontFamily: authFonts.regular, fontSize: 12, lineHeight: 16 },
-  switch: { alignItems: 'center', height: 24, justifyContent: 'center', width: 44 },
-  toggle: { height: 24, width: 44 },
   nearbyHeader: { alignItems: 'center', flexDirection: 'row', gap: 8, justifyContent: 'space-between' },
   sectionTitle: { color: authColors.darkBlue, flex: 1, fontFamily: authFonts.bold, fontSize: 18, letterSpacing: -0.4, lineHeight: 28 },
   locationButton: { maxWidth: '46%' },

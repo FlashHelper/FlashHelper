@@ -1,4 +1,4 @@
-import { previewRequests } from '@/features/home/previewData';
+import { previewHomeRequests, previewRequests } from '@/features/home/previewData';
 import type { CreateRequest } from './requestDraft';
 import { helperActions, requesterActions } from './requestProgress';
 import type { HelpRequest, HelperAction, PublicUser, RequesterAction } from './requestsApi';
@@ -53,7 +53,7 @@ export function getPreviewNearby(): HelpRequest[] {
   const now = Date.now();
   const created_at = new Date(now).toISOString();
   const expires_at = new Date(now + 30 * 60_000).toISOString();
-  return previewRequests.map((item) => ({ ...item, created_at, expires_at }));
+  return previewHomeRequests.map((item) => ({ ...item, created_at, expires_at }));
 }
 
 export function getPreviewHelped(actor: PublicUser): HelpRequest[] {
