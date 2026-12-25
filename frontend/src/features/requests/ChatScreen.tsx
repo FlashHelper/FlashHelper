@@ -176,7 +176,7 @@ export function ChatScreen({ requestId, distance, actor, preview, previewRequest
               <View style={styles.summaryText}>
                 <Text accessibilityRole="header" style={styles.title}>{request.title}</Text>
                 <Text style={styles.caption}>
-                  {request.requester.id === actor.id ? 'Người giúp' : 'Người nhờ'} · {peer.display_name}
+                  {request.requester.id === actor.id ? 'Người giúp' : 'Người gửi'} · {peer.display_name}
                   {distance !== undefined && ` · Cách khoảng ${Math.round(distance)} m`}
                 </Text>
               </View>

@@ -3,8 +3,11 @@ import type { HelpRequest } from '@/features/requests/requestsApi';
 
 export const previewLocations: CampusLocation[] = [
   { id: 1, name: 'Thư viện' },
+  { id: 4, name: 'Tòa H1' },
   { id: 2, name: 'Tòa H2' },
+  { id: 5, name: 'Tòa H3' },
   { id: 3, name: 'Tòa H6' },
+  { id: 6, name: 'Nhà thi đấu' },
 ];
 
 const now = new Date();

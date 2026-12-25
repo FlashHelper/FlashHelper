@@ -31,7 +31,7 @@ export function HelperRequestContent({ request, signedInId, referenceLabel, dist
   const steps = [
     { label: 'Bạn đã nhận giúp', time: request.accepted_at },
     { label: request.helper_done_at ? 'Đã báo giúp xong' : 'Báo đã giúp xong', time: request.helper_done_at, active: allowed['mark-done'] },
-    { label: request.completed_at ? 'Người nhờ đã xác nhận' : 'Người nhờ xác nhận',
+    { label: request.completed_at ? 'Người gửi đã xác nhận' : 'Người gửi xác nhận',
       time: request.completed_at, active: request.status === 'awaiting_confirmation' },
   ];
 
@@ -68,7 +68,7 @@ export function HelperRequestContent({ request, signedInId, referenceLabel, dist
           <>
             <InfoRow label="Thời gian dự kiến" value={`~${request.estimated_minutes} phút`} />
             {category && <InfoRow label="Loại việc" value={category} />}
-            <InfoRow label="Người nhờ" value={request.requester.display_name} />
+            <InfoRow label="Người gửi" value={request.requester.display_name} />
             {request.status === 'open' && <InfoRow label="Hạn nhận" value={remaining > 0 ? `Còn ${remaining} phút` : 'Đang kiểm tra hạn nhận'} />}
           </>
         )}
@@ -76,7 +76,7 @@ export function HelperRequestContent({ request, signedInId, referenceLabel, dist
       </View>
       {assigned && (
         <>
-          <RequestPersonCard person={request.requester} role="người nhờ" onChat={onChat} chatDisabled={action !== undefined} />
+          <RequestPersonCard person={request.requester} role="người gửi" onChat={onChat} chatDisabled={action !== undefined} />
           <RequestTimeline title="Tiến trình" steps={steps} />
         </>
       )}
@@ -90,12 +90,12 @@ export function HelperRequestContent({ request, signedInId, referenceLabel, dist
       {allowed['mark-done'] && (
         <View style={styles.confirm}>
           <Text style={styles.label}>Đã giúp xong?</Text>
-          <Text style={styles.text}>Điểm thưởng được cộng khi người nhờ xác nhận hoàn thành.</Text>
+          <Text style={styles.text}>Điểm thưởng được cộng khi người gửi xác nhận hoàn thành.</Text>
           <PrimaryButton label="Tôi đã giúp xong" onPress={() => onAction('mark-done')} disabled={busy} busy={action === 'mark-done'} />
         </View>
       )}
       {assigned && request.status === 'awaiting_confirmation' && (
-        <Text accessibilityLiveRegion="polite" style={[styles.card, styles.text]}>Bạn đã báo giúp xong. Đang chờ người nhờ xác nhận hoàn thành.</Text>
+        <Text accessibilityLiveRegion="polite" style={[styles.card, styles.text]}>Bạn đã báo giúp xong. Đang chờ người gửi xác nhận hoàn thành.</Text>
       )}
       {allowed.withdraw ? (
         <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy, busy: action === 'withdraw' }} disabled={busy}

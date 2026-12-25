@@ -1,6 +1,6 @@
 export const categories = [
   { value: 'borrow_item', label: 'Mượn đồ' },
-  { value: 'directions', label: 'Chỉ đường' },
+  { value: 'directions', label: 'Hỗ trợ' },
   { value: 'small_task', label: 'Việc nhỏ' },
 ] as const;
 

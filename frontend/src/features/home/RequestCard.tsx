@@ -16,7 +16,7 @@ export function RequestCard({ request, onOpen }: { request: HelpRequest; onOpen:
           <Text style={styles.meta}>{dateFormat.format(new Date(request.created_at))} · ~{request.estimated_minutes} phút</Text>
         </View>
         <View style={styles.place}>
-          <Image source={require('../../../assets/home/location.svg')} style={styles.pin} />
+          <Image source={require('../../../assets/requester/catalogPin.svg')} style={styles.pin} />
           <Text style={styles.placeLabel}>{request.location.approximate_label}</Text>
         </View>
       </View>
@@ -43,7 +43,7 @@ const styles = StyleSheet.create({
   title: { color: authColors.darkBlue, fontFamily: authFonts.bold, fontSize: 18, letterSpacing: -0.4, lineHeight: 28 },
   meta: { color: '#646464', fontFamily: authFonts.regular, fontSize: 14, letterSpacing: -0.3, lineHeight: 24 },
   place: { alignItems: 'center', maxWidth: '30%', minWidth: 56 },
-  pin: { height: 23.9108, width: 27.936 },
+  pin: { height: 20, width: 20 },
   placeLabel: { color: authColors.darkBlue, fontFamily: authFonts.bold, fontSize: 12, lineHeight: 17, textAlign: 'center' },
   divider: { backgroundColor: '#0000001A', height: 1, maxWidth: '100%', width: 291 },
   requester: { color: authColors.darkBlue, fontFamily: authFonts.regular, fontSize: 14, lineHeight: 24 },

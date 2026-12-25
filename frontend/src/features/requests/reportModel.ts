@@ -24,7 +24,7 @@ const baseReasons: readonly ReportReasonOption[] = [
 
 const missingConfirmationReason: ReportReasonOption = {
   code: 'missing_confirmation',
-  label: 'Người nhờ chưa xác nhận hoàn thành',
+  label: 'Người gửi chưa xác nhận hoàn thành',
 };
 
 function isValidMessageId(id: number) {

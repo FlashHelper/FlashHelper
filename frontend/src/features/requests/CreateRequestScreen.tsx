@@ -127,7 +127,7 @@ export function CreateRequestScreen({ identity, onPreviewCreate, onCreated, onSe
               <View style={styles.field}>
                 <Text style={styles.label}>Địa điểm hỗ trợ *</Text>
                 <Pressable accessibilityRole="button" disabled={busy} onPress={() => setStep('location')} style={styles.input}>
-                  <Text style={styles.inputText}>{location?.name ?? 'Chọn địa điểm ở Đông Hòa'} ▾</Text>
+                  <Text style={styles.inputText}>{location?.name ?? 'Chọn địa điểm'} ▾</Text>
                 </Pressable>
               </View>
               <View style={styles.field} pointerEvents={busy ? 'none' : 'auto'}>
