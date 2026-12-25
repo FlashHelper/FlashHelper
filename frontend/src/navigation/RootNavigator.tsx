@@ -8,7 +8,7 @@ import { trackEvent } from '@/config/telemetry';
 import { clearAccessToken, restoreAccessToken } from '@/features/auth/accessToken';
 import { AnonymousProfileScreen } from '@/features/auth/AnonymousProfileScreen';
 import { deleteFlashHelperAccount, profileApi, signInToFlashHelper, type Me } from '@/features/auth/authApi';
-import { isExpoGo, requestGoogleIdToken } from '@/features/auth/googleSignIn';
+import { clearGoogleSession, isExpoGo, requestGoogleIdToken } from '@/features/auth/googleSignIn';
 import { LoginScreen } from '@/features/auth/LoginScreen';
 import type { ProfileUpdate } from '@/features/auth/profileForm';
 import { HomeScreen } from '@/features/home/HomeScreen';
@@ -129,10 +129,11 @@ export function RootNavigator() {
 
     try {
       const clear = isExpoGo ? Promise.resolve() : clearAccessToken();
+      const clearGoogle = isExpoGo ? Promise.resolve() : clearGoogleSession();
       for (const request of dispatch(api.util.getRunningQueriesThunk())) request.abort();
       for (const mutation of dispatch(api.util.getRunningMutationsThunk())) mutation.abort();
       dispatch(api.util.resetApiState());
-      await clear;
+      await Promise.all([clear, clearGoogle]);
     } catch {
       setLoginError(`${message ? `${message} ` : ''}Chưa xóa được phiên đăng nhập đã lưu trên thiết bị.`);
     } finally {
@@ -188,7 +189,13 @@ export function RootNavigator() {
     try {
       const idToken = await requestGoogleIdToken();
       if (idToken) {
-        const user = await signInToFlashHelper(idToken);
+        let user: Me;
+        try {
+          user = await signInToFlashHelper(idToken);
+        } catch (error) {
+          await clearGoogleSession();
+          throw error;
+        }
         dispatch(api.util.resetApiState());
         setProfile(user);
         trackEvent('login_success');
@@ -271,7 +278,12 @@ export function RootNavigator() {
       if (!isExpoGo) {
         const idToken = await requestGoogleIdToken({ reauthenticate: true });
         if (!idToken) return;
-        await deleteFlashHelperAccount(idToken);
+        try {
+          await deleteFlashHelperAccount(idToken);
+        } catch (error) {
+          await clearGoogleSession();
+          throw error;
+        }
       }
       await closeSession(null);
       Alert.alert(isExpoGo ? 'Đã kết thúc phiên xem thử' : 'Đã xóa tài khoản FlashHelper');
