@@ -80,7 +80,7 @@ export function PointsWalletScreen({ previewWallet, onOpenHistory, onSessionExpi
             <View style={styles.rules}>
               <Text accessibilityRole="header" style={styles.label}>Cách tính điểm</Text>
               <Text style={styles.caption}>• Tạo yêu cầu giữ {wallet.request_cost} điểm.</Text>
-              <Text style={styles.caption}>• Người giúp nhận {wallet.request_cost} điểm khi người nhờ xác nhận hoàn thành.</Text>
+              <Text style={styles.caption}>• Người giúp nhận {wallet.request_cost} điểm khi người gửi xác nhận hoàn thành.</Text>
               <Text style={styles.caption}>• Hủy yêu cầu hoặc hết hạn chờ người nhận sẽ hoàn lại điểm đã giữ.</Text>
             </View>
             <View style={styles.historyHeader}>

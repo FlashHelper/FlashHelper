@@ -11,11 +11,11 @@ const faqGroups = [
   { title: 'Chung', items: [
     { id: 'eligibility', question: 'Ai có thể sử dụng FlashHelper?', answer: 'Bạn cần đăng nhập bằng tài khoản Google HCMUT đã được xác thực. Hãy hoàn tất hồ sơ trước khi đăng yêu cầu hoặc nhận giúp.' },
     { id: 'requests', question: 'FlashHelper hỗ trợ những việc gì?', answer: 'Bạn có thể nhờ mượn đồ, hỏi đường hoặc nhờ làm việc nhỏ tại cơ sở Đông Hòa. Ứng dụng từ chối nội dung yêu cầu vi phạm liêm chính học thuật.' },
-    { id: 'points', question: 'Điểm thưởng được tính thế nào?', answer: 'Tài khoản mới nhận 50 điểm một lần. Khi tạo yêu cầu, 10 điểm được giữ. Người giúp nhận số điểm đó khi người nhờ xác nhận hoàn thành. Điểm treo được hoàn lại khi yêu cầu được hủy hoặc hết hạn chờ người nhận.' },
+    { id: 'points', question: 'Điểm thưởng được tính thế nào?', answer: 'Tài khoản mới nhận 50 điểm một lần. Khi tạo yêu cầu, 10 điểm được giữ. Người giúp nhận số điểm đó khi người gửi xác nhận hoàn thành. Điểm treo được hoàn lại khi yêu cầu được hủy hoặc hết hạn chờ người nhận.' },
   ] },
   { title: 'An toàn & quyền riêng tư', items: [
-    { id: 'location', question: 'Vị trí của tôi có bị lộ không?', answer: 'FlashHelper dùng khu vực từ danh mục Đông Hòa để tính khoảng cách gần đúng. Vị trí sẵn sàng giúp cần sự đồng ý và có hiệu lực tìm thông báo trong 15 phút. Hướng dẫn gặp chỉ hiển thị cho người nhờ và người được giao hỗ trợ trong thời hạn cho phép.' },
-    { id: 'cancel', question: 'Tôi có thể hủy yêu cầu đã gửi không?', answer: 'Người nhờ có thể hủy khi yêu cầu đang chờ người nhận, đang được hỗ trợ hoặc đang chờ xác nhận. Yêu cầu đang tranh chấp hoặc bị tạm giữ cần được xử lý trước. Khi hủy thành công, điểm treo được hoàn lại.' },
+    { id: 'location', question: 'Vị trí của tôi có bị lộ không?', answer: 'FlashHelper dùng khu vực từ danh mục Đông Hòa để tính khoảng cách gần đúng. Vị trí sẵn sàng giúp cần sự đồng ý và có hiệu lực tìm thông báo trong 15 phút. Hướng dẫn gặp chỉ hiển thị cho người gửi và người được giao hỗ trợ trong thời hạn cho phép.' },
+    { id: 'cancel', question: 'Tôi có thể hủy yêu cầu đã gửi không?', answer: 'Người gửi có thể hủy khi yêu cầu đang chờ người nhận, đang được hỗ trợ hoặc đang chờ xác nhận. Yêu cầu đang tranh chấp hoặc bị tạm giữ cần được xử lý trước. Khi hủy thành công, điểm treo được hoàn lại.' },
     { id: 'report', question: 'Tôi báo cáo vấn đề bằng cách nào?', answer: 'Mở chi tiết yêu cầu và chọn Báo cáo yêu cầu này nếu nút được hiển thị. Báo cáo được xem xét theo nội dung và trạng thái của yêu cầu. Bạn có thể dùng trang hỗ trợ nếu cần thêm trợ giúp.' },
   ] },
 ];
