@@ -14,11 +14,13 @@ const { getSubmission } = require('./requestDraft.ts');
 const requester = { id: 10 };
 const helper = { id: 20 };
 
-test('canReportRequest allows requester and assigned helper across states and rejects outsiders', () => {
+test('canReportRequest requires an assigned helper and rejects unassigned requests or outsiders', () => {
   assert.equal(canReportRequest(null, 10), false);
   assert.equal(canReportRequest(undefined, 10), false);
-  assert.equal(canReportRequest({ status: 'open', requester, helper: null }, 10), true);
-  assert.equal(canReportRequest({ status: 'open', requester, helper: null }, 20), false);
+  for (const status of ['open', 'cancelled', 'expired']) {
+    assert.equal(canReportRequest({ status, requester, helper: null }, 10), false);
+    assert.equal(canReportRequest({ status, requester, helper: null }, 20), false);
+  }
   assert.equal(canReportRequest({ status: 'in_progress', requester, helper }, 30), false);
 
   for (const status of ['in_progress', 'awaiting_confirmation', 'disputed', 'completed', 'cancelled']) {

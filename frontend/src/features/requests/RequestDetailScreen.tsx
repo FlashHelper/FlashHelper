@@ -9,6 +9,7 @@ import { apiErrorCode, isUnauthorized } from '@/services/api';
 import { authColors, authFonts } from '@/ui/authStyles';
 import { PrimaryButton } from '@/ui/PrimaryButton';
 import { HelperRequestContent } from './HelperRequestContent';
+import { canReportRequest } from './reportModel';
 import { categories } from './requestDraft';
 import { RequesterProgress, WaitingForHelper } from './RequesterProgress';
 import { helperActions, requesterActions, statusLabels } from './requestProgress';
@@ -165,7 +166,7 @@ export function RequestDetailScreen({ requestId, distance, referenceLabel, signe
                 <Text style={styles.error}>Hủy yêu cầu</Text>
               </Pressable>
             )}
-            {owner && (
+            {owner && canReportRequest(request, signedInId) && (
               <Pressable accessibilityRole="button" onPress={() => onOpenSupport('report')} style={styles.action}>
                 <Text style={styles.label}>Báo cáo yêu cầu này</Text>
               </Pressable>

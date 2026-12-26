@@ -35,7 +35,7 @@ func reportAssignment(ctx context.Context, repos Repositories, actor int64, stat
 	if err != nil {
 		return nil, err
 	}
-	if actor != state.RequesterID && a == nil {
+	if a == nil {
 		return nil, domain.ParticipantForbidden()
 	}
 	return a, nil
@@ -87,10 +87,7 @@ func (s *Reports) Create(ctx context.Context, session domain.Session, requestID 
 			result = existing
 			return nil
 		}
-		var assignmentID *int64
-		if selected != nil {
-			assignmentID = &selected.ID
-		}
+		assignmentID := &selected.ID
 		var evidence []domain.EvidenceMessage
 		if len(input.MessageIDs) != 0 {
 			if err := state.AuthorizeChat(actor.ID, current); err != nil {

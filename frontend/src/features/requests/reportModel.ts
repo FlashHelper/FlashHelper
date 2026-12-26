@@ -41,7 +41,8 @@ function normalizeMessageIds(ids: readonly number[], max = maxEvidenceMessages):
 }
 
 export function canReportRequest(request: ReportTarget | null | undefined, signedInId: number): boolean {
-  return !!request && (request.requester.id === signedInId || request.helper?.id === signedInId);
+  if (!request || request.helper === null) return false;
+  return request.requester.id === signedInId || request.helper.id === signedInId;
 }
 
 export function availableReportReasons(request: ReportTarget | null | undefined, signedInId: number): ReportReasonOption[] {
