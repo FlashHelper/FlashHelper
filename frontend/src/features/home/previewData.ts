@@ -3,8 +3,11 @@ import type { HelpRequest } from '@/features/requests/requestsApi';
 
 export const previewLocations: CampusLocation[] = [
   { id: 1, name: 'Thư viện' },
+  { id: 4, name: 'Tòa H1' },
   { id: 2, name: 'Tòa H2' },
+  { id: 5, name: 'Tòa H3' },
   { id: 3, name: 'Tòa H6' },
+  { id: 6, name: 'Nhà thi đấu' },
 ];
 
 const now = new Date();
@@ -53,5 +56,42 @@ export const previewRequests: HelpRequest[] = [
     requester: { id: 3, display_name: 'Cá Heo Nhỏ', is_verified: true },
     location: { approximate_label: 'Thư viện' },
     distance_m: 0,
+  },
+];
+
+export const previewHomeRequests: HelpRequest[] = [
+  ...previewRequests,
+  {
+    ...requestDefaults,
+    id: 4,
+    title: 'Mượn sạc USB-C trong 15 phút',
+    description: 'Mình cần sạc điện thoại trước giờ vào lớp và sẽ trả ngay sau đó.',
+    category: 'borrow_item',
+    estimated_minutes: 15,
+    requester: { id: 4, display_name: 'Minh Anh', is_verified: false },
+    location: { approximate_label: 'Thư viện' },
+    distance_m: 70,
+  },
+  {
+    ...requestDefaults,
+    id: 5,
+    title: 'Nhờ chỉ đường đến phòng tự học tại tòa H2',
+    description: 'Mình đang ở khu vực thư viện và chưa tìm được lối vào phòng tự học.',
+    category: 'directions',
+    estimated_minutes: 5,
+    requester: { id: 5, display_name: 'Nguyễn Hoàng Phúc', is_verified: true },
+    location: { approximate_label: 'Tòa H2' },
+    distance_m: 180,
+  },
+  {
+    ...requestDefaults,
+    id: 6,
+    title: 'Giúp mang thùng tài liệu lên tầng 3',
+    description: 'Thùng tài liệu hơi nặng, mình cần thêm một người phụ giúp trong khoảng 10 phút.',
+    category: 'small_task',
+    estimated_minutes: 10,
+    requester: { id: 6, display_name: 'Bạn học năm nhất', is_verified: false },
+    location: { approximate_label: 'Tòa H6' },
+    distance_m: 290,
   },
 ];

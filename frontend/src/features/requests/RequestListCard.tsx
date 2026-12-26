@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { authColors, authFonts } from '@/ui/authStyles';
@@ -14,13 +13,10 @@ export function RequestListCard({ request, scope, onOpen }: { request: HelpReque
 
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${request.title}, ${label}`} onPress={onOpen} style={styles.card}>
-      <View style={styles.row}>
-        {(request.status === 'open' || request.helper === null) && (
-          <Image source={require('../../../assets/requester/requesterCard.svg')} style={styles.requesterIcon} />
-        )}
+      <View style={styles.heading}>
+        <Text style={styles.cardTitle}>{request.title}</Text>
         <Text style={styles.date}>{date.toDateString() === new Date().toDateString() ? 'Hôm nay' : formatDate.format(date)}</Text>
       </View>
-      <Text style={styles.cardTitle}>{request.title}</Text>
       <Text style={styles.body}>{request.location.approximate_label}{participant && ` · ${participant.display_name}`}</Text>
       <View style={styles.row}>
         <RequestStatusBadge request={request} label={label} />
@@ -40,12 +36,12 @@ export function RequestStatusBadge({ request, label }: { request: HelpRequest; l
 }
 
 const styles = StyleSheet.create({
+  heading: { alignItems: 'flex-start', flexDirection: 'row', gap: 8 },
   row: { alignItems: 'center', flexDirection: 'row', gap: 8, justifyContent: 'space-between' },
-  card: { borderColor: '#D7D7DF', borderRadius: 16, borderWidth: 1, gap: 12, paddingHorizontal: 18, paddingVertical: 12 },
-  cardTitle: { color: authColors.darkBlue, fontFamily: authFonts.bold, fontSize: 16, lineHeight: 23 },
+  card: { borderColor: '#D7D7DF', borderRadius: 16, borderWidth: 1, gap: 8, paddingHorizontal: 18, paddingVertical: 10 },
+  cardTitle: { color: authColors.darkBlue, flex: 1, fontFamily: authFonts.bold, fontSize: 16, lineHeight: 23 },
   body: { color: authColors.muted, fontFamily: authFonts.regular, fontSize: 14, lineHeight: 20 },
-  date: { color: authColors.muted, fontFamily: authFonts.regular, fontSize: 12, marginLeft: 'auto' },
-  requesterIcon: { height: 24, width: 24 },
+  date: { color: authColors.muted, fontFamily: authFonts.regular, fontSize: 12, marginTop: 3 },
   link: { color: authColors.darkBlue, fontFamily: authFonts.medium, fontSize: 14 },
   badge: { alignSelf: 'flex-start', backgroundColor: '#1177C1', borderRadius: 24, color: authColors.white, flexShrink: 1, fontFamily: authFonts.bold, fontSize: 13, overflow: 'hidden', paddingHorizontal: 14, paddingVertical: 10 },
   waiting: { backgroundColor: '#FFB818', color: '#332000' },

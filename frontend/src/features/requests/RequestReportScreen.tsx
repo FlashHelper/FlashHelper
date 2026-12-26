@@ -224,7 +224,7 @@ export function RequestReportScreen({ requestId, signedInId, previewRequest, pre
                         disabled={busy} onPress={() => { setReason(code); setError(null); }}
                         style={[styles.card, code === reason && styles.selected]}>
                         <Text style={styles.text}>{label}</Text>
-                        {recommended && <Text style={styles.hint}>Phù hợp khi đang chờ người nhờ xác nhận</Text>}
+                        {recommended && <Text style={styles.hint}>Phù hợp khi đang chờ người gửi xác nhận</Text>}
                       </Pressable>
                     ))}
                   </View>

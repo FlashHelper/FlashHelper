@@ -259,9 +259,11 @@ func TestIntegrationRequesterReportWithoutAssignmentAndNearbySuspension(t *testi
 	defer cancel()
 	r := f.request(t, 1, 10, "unassigned-report01", "small_task")
 	s := usecase.NewReports(f.lifecycle)
-	v, err := s.Create(ctx, domain.Session{UserID: 1}, r.ID, "unassigned-report01", domain.ReportInput{Reason: "why", ReasonCode: "no_show"})
-	if err != nil || v.AssignmentID != nil || v.BlocksSettlement {
-		t.Fatal("unassigned report", v, err)
+	if _, err := s.Create(ctx, domain.Session{UserID: 1}, r.ID, "unassigned-report01", domain.ReportInput{Reason: "why", ReasonCode: "no_show"}); queryCode(err) != "PARTICIPANT_FORBIDDEN" {
+		t.Fatal("requester reported unassigned request", err)
+	}
+	if _, err := s.List(ctx, domain.Session{UserID: 1}, r.ID, domain.Page{Limit: 20}); queryCode(err) != "PARTICIPANT_FORBIDDEN" {
+		t.Fatal("requester listed unassigned request reports", err)
 	}
 	if _, err := s.Create(ctx, domain.Session{UserID: 2}, r.ID, "unassigned-report02", domain.ReportInput{Reason: "why", ReasonCode: "other"}); queryCode(err) != "PARTICIPANT_FORBIDDEN" {
 		t.Fatal("nonparticipant report", err)

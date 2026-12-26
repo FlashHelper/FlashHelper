@@ -24,7 +24,7 @@ const baseReasons: readonly ReportReasonOption[] = [
 
 const missingConfirmationReason: ReportReasonOption = {
   code: 'missing_confirmation',
-  label: 'Người nhờ chưa xác nhận hoàn thành',
+  label: 'Người gửi chưa xác nhận hoàn thành',
 };
 
 function isValidMessageId(id: number) {
@@ -41,7 +41,8 @@ function normalizeMessageIds(ids: readonly number[], max = maxEvidenceMessages):
 }
 
 export function canReportRequest(request: ReportTarget | null | undefined, signedInId: number): boolean {
-  return !!request && (request.requester.id === signedInId || request.helper?.id === signedInId);
+  if (!request || request.helper === null) return false;
+  return request.requester.id === signedInId || request.helper.id === signedInId;
 }
 
 export function availableReportReasons(request: ReportTarget | null | undefined, signedInId: number): ReportReasonOption[] {

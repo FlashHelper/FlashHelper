@@ -198,6 +198,36 @@ func (r *reportSnapshotReader) Participants(ctx context.Context, id int64) (doma
 	return p, err
 }
 
+func TestUnassignedRequestCannotBeReportedEvenByRequester(t *testing.T) {
+	_, m, id, now := newLifecycleTest(t)
+	q := &reportMemory{m: m, items: map[requestKey]domain.Report{}, snapshots: map[int64][]domain.EvidenceMessage{}, messages: map[int64]domain.EvidenceMessage{}, holds: map[int64]bool{}}
+	life := NewLifecycle(m, q, func() time.Time { return *now })
+	s := NewReports(life)
+	ctx := context.Background()
+	input := domain.ReportInput{Reason: "why", ReasonCode: "other"}
+	for _, actor := range []int64{1, 2} {
+		if _, err := s.Create(ctx, domain.Session{UserID: actor}, id, "unassigned-report01", input); errorCode(err) != "PARTICIPANT_FORBIDDEN" {
+			t.Fatalf("actor %d reported unassigned request: %v", actor, err)
+		}
+		if _, err := s.List(ctx, domain.Session{UserID: actor}, id, domain.Page{Limit: 20}); errorCode(err) != "PARTICIPANT_FORBIDDEN" {
+			t.Fatalf("actor %d listed unassigned request reports: %v", actor, err)
+		}
+	}
+	if len(q.items) != 0 {
+		t.Fatal("unassigned report persisted")
+	}
+	if _, err := life.Act(ctx, domain.Session{UserID: 2}, id, domain.AcceptRequest); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := life.Act(ctx, domain.Session{UserID: 2}, id, domain.WithdrawRequest); err != nil {
+		t.Fatal(err)
+	}
+	created, err := s.Create(ctx, domain.Session{UserID: 1}, id, "after-withdrawn-001", input)
+	if err != nil || created.AssignmentID == nil || created.BlocksSettlement {
+		t.Fatal("requester could not report prior withdrawn assignment", created, err)
+	}
+}
+
 func TestReportRetriesAfterWithdrawalChangesParticipantSnapshot(t *testing.T) {
 	_, _, life, q, id, now := newReportTest(t)
 	ctx := context.Background()

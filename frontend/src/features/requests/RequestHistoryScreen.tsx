@@ -11,7 +11,7 @@ import { requestHistorySections } from './requestHistory';
 import { requestsApi, type HelpRequest, type RequestHistoryScope } from './requestsApi';
 
 const tabs: { value: RequestHistoryScope; label: string }[] = [
-  { value: 'requested', label: 'Đã nhờ' },
+  { value: 'requested', label: 'Đã gửi' },
   { value: 'helped', label: 'Đã giúp' },
 ];
 
@@ -90,7 +90,7 @@ export function RequestHistoryScreen({ initialScope, previewRequested, previewHe
 
 const styles = StyleSheet.create({
   screen: { backgroundColor: authColors.darkBlue, flex: 1 },
-  sheet: { backgroundColor: authColors.white, borderTopLeftRadius: 40, borderTopRightRadius: 40, flex: 1, overflow: 'hidden' },
+  sheet: { backgroundColor: authColors.white, flex: 1, overflow: 'hidden' },
   tabs: { alignSelf: 'center', backgroundColor: '#F2F3FA', borderRadius: 16, flexDirection: 'row', marginTop: 20, maxWidth: 512, padding: 4, width: '88%' },
   tab: { alignItems: 'center', borderRadius: 12, flex: 1, justifyContent: 'center', minHeight: 44, paddingHorizontal: 6 },
   activeTab: { backgroundColor: authColors.darkBlue },

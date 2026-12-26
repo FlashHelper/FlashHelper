@@ -166,7 +166,7 @@ export function NotificationsScreen({ signedInId, previewItems, previewRequests,
                 <View style={styles.itemHeader}>
                   <Text style={styles.title}>{item.title}</Text>
                   <Text style={styles.time}>{time}</Text>
-                  {unread && <Image source={require('../../../assets/communications/unreadDot.svg')} style={styles.dot} />}
+                  {unread && <View style={styles.dot} />}
                 </View>
                 {!!item.body && <Text style={styles.body}>{item.body}</Text>}
               </View>
@@ -185,7 +185,7 @@ export function NotificationsScreen({ signedInId, previewItems, previewRequests,
 
 const styles = StyleSheet.create({
   safe: { backgroundColor: authColors.darkBlue, flex: 1 },
-  sheet: { backgroundColor: authColors.white, borderTopLeftRadius: 40, borderTopRightRadius: 40, flex: 1, overflow: 'hidden' },
+  sheet: { backgroundColor: authColors.white, flex: 1, overflow: 'hidden' },
   content: { alignSelf: 'center', maxWidth: 560, padding: 24, width: '100%' },
   top: { gap: 8, marginBottom: 8 },
   actions: { alignItems: 'center', flexDirection: 'row', gap: 10, justifyContent: 'space-between' },
@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
   unread: { backgroundColor: '#F2F3FA', borderColor: '#F2F3FA' },
   iconCircle: { alignItems: 'center', borderRadius: 20, height: 40, justifyContent: 'center', width: 40 },
   icon: { height: 20, width: 20 },
-  dot: { height: 8, width: 8 },
+  dot: { backgroundColor: '#FF3D00', borderRadius: 4, height: 8, width: 8 },
   copy: { flex: 1, gap: 4 },
   itemHeader: { alignItems: 'center', flexDirection: 'row', gap: 6 },
   title: { color: authColors.darkBlue, flex: 1, fontFamily: authFonts.bold, fontSize: 14, lineHeight: 20 },

@@ -1,10 +1,8 @@
-import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { RequestHistoryScope } from '@/features/requests/requestsApi';
-import { MainHeader } from '@/navigation/MainHeader';
 import { useForegroundPolling } from '@/navigation/useForegroundPolling';
 import { isUnauthorized } from '@/services/api';
 import { authColors, authFonts } from '@/ui/authStyles';
@@ -16,13 +14,12 @@ const numberFormat = new Intl.NumberFormat('vi-VN');
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
 type Props = {
-  notificationBell: ReactNode;
   previewWallet?: PointsWallet;
   onOpenHistory: (scope: RequestHistoryScope) => void;
   onSessionExpired: () => void;
 };
 
-export function PointsWalletScreen({ notificationBell, previewWallet, onOpenHistory, onSessionExpired }: Props) {
+export function PointsWalletScreen({ previewWallet, onOpenHistory, onSessionExpired }: Props) {
   const { focused, foreground } = useForegroundPolling();
   const skip = !!previewWallet || !focused || !foreground;
   const query = pointsApi.useGetWalletInfiniteQuery(undefined, { skip, refetchOnMountOrArgChange: true });
@@ -53,9 +50,7 @@ export function PointsWalletScreen({ notificationBell, previewWallet, onOpenHist
   }
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
-      {focused && <StatusBar style="light" />}
-      <MainHeader title="Điểm thưởng" notificationBell={notificationBell} />
+    <SafeAreaView edges={['left', 'right']} style={styles.screen}>
       <FlatList
         style={styles.sheet}
         contentContainerStyle={styles.content}
@@ -85,7 +80,7 @@ export function PointsWalletScreen({ notificationBell, previewWallet, onOpenHist
             <View style={styles.rules}>
               <Text accessibilityRole="header" style={styles.label}>Cách tính điểm</Text>
               <Text style={styles.caption}>• Tạo yêu cầu giữ {wallet.request_cost} điểm.</Text>
-              <Text style={styles.caption}>• Người giúp nhận {wallet.request_cost} điểm khi người nhờ xác nhận hoàn thành.</Text>
+              <Text style={styles.caption}>• Người giúp nhận {wallet.request_cost} điểm khi người gửi xác nhận hoàn thành.</Text>
               <Text style={styles.caption}>• Hủy yêu cầu hoặc hết hạn chờ người nhận sẽ hoàn lại điểm đã giữ.</Text>
             </View>
             <View style={styles.historyHeader}>
@@ -134,7 +129,7 @@ export function PointsWalletScreen({ notificationBell, previewWallet, onOpenHist
 
 const styles = StyleSheet.create({
   screen: { backgroundColor: authColors.darkBlue, flex: 1 },
-  sheet: { backgroundColor: authColors.white, borderTopLeftRadius: 40, borderTopRightRadius: 40, flex: 1, overflow: 'hidden' },
+  sheet: { backgroundColor: authColors.white, flex: 1, overflow: 'hidden' },
   content: { alignSelf: 'center', maxWidth: 560, padding: 24, paddingTop: 20, width: '100%' },
   overview: { gap: 20, marginBottom: 12 },
   balanceCard: { backgroundColor: authColors.darkBlue, borderRadius: 24, gap: 6, padding: 20 },

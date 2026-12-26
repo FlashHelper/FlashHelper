@@ -726,8 +726,8 @@ paths:
         an active request or suspend a confirmed serious violator. Reports on terminal requests do not reopen settled
         points. Any evidence snapshot is selected/validated by the server and expires 180 days after resolution;
         it is separate from chat retention. Without evidence, requester uses the current/retained assignment or
-        latest assignment if none is retained; helper uses its most recent assignment. A requester with no assignment
-        may report without blocking settlement. Only current-assignment participants may auto-block, using no_show in
+        latest assignment if none is retained; helper uses its most recent assignment. A request with no prior or current
+        assignment cannot be reported (403 PARTICIPANT_FORBIDDEN). Only current-assignment participants may auto-block, using no_show in
         in_progress, or missing_confirmation from the helper in awaiting_confirmation; evaluate additional reports
         against disputed_from_status without overwriting it. Other reasons do not auto-block.
         Normalize reason CRLF/CR to LF, trim outer whitespace and apply NFC before validation/hash; require 1..1000
